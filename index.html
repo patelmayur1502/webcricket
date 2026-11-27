@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Antigravity Cricket 3D Pro | Next-Gen Stadium Experience</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <!-- 3D WebGL Canvas Container -->
+    <div id="canvas-container"></div>
+
+    <!-- 1. Top Broadcast Header -->
+    <header class="broadcast-header">
+      <div class="brand-badge">
+        <div class="brand-icon">⚡</div>
+        <div class="brand-title">Cricket <span>Pro 3D</span></div>
+      </div>
+
+      <!-- Center Group: Game Mode Tabs + Difficulty Tabs -->
+      <div class="header-center-group">
+        <!-- Match Mode Tabs -->
+        <div class="mode-tabs">
+          <button class="mode-btn active" data-mode="super_over">Super Over</button>
+          <button class="mode-btn" data-mode="t20_chase">T20 Chase</button>
+          <button class="mode-btn" data-mode="net_practice">Practice</button>
+        </div>
+
+        <!-- Difficulty Mode Selector (Easy to Expert) -->
+        <div class="diff-tabs" id="diff-tabs">
+          <button class="diff-btn active" data-diff="easy" title="Wide 75% Perfect Meter - Easy Sixes!">🟢 Easy</button>
+          <button class="diff-btn" data-diff="medium" title="Standard 40% Perfect Meter">🟡 Medium</button>
+          <button class="diff-btn" data-diff="hard" title="Tight 20% Perfect Meter">🟠 Hard</button>
+          <button class="diff-btn" data-diff="expert" title="Needle-Thin 7% Meter - Must Be Too Perfect for a Six!">🔴 Expert</button>
+        </div>
+      </div>
+
+      <!-- Controls & Actions -->
+      <div class="header-actions">
+        <!-- Bowler Selector for Practice -->
+        <button class="icon-btn" id="bowler-select-btn" title="Choose Bowler">
+          <span>🎯</span> <span id="bowler-select-label">Jasprit B.</span>
+        </button>
+
+        <!-- Camera Angle Toggle -->
+        <button class="icon-btn" id="cam-toggle-btn" title="Toggle Camera Angle">
+          <span>🎥</span> <span id="cam-label">POV</span>
+        </button>
+
+        <!-- 360 Wagon Wheel Modal Toggle -->
+        <button class="icon-btn" id="wagon-btn" title="360° Wagon Wheel">
+          <span>📊</span> Wagon Wheel
+        </button>
+
+        <!-- Player & Bat Customizer -->
+        <button class="icon-btn" id="custom-btn" title="Player & Bat Customizer">
+          <span>🏏</span> Customizer
+        </button>
+
+        <!-- Webcam Batting Toggle -->
+        <button class="icon-btn" id="webcam-btn" title="Play with Webcam Motion">
+          <span>📷</span> <span id="webcam-label">Camera Batting</span>
+        </button>
+
+        <!-- Audio Mute Toggle -->
+        <button class="icon-btn" id="audio-btn" title="Mute/Unmute Audio">
+          <span id="audio-icon">🔊</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. Speed Radar & Bowler Delivery Card (Top Left) -->
+    <div class="speed-radar" id="speed-radar">
+      <div class="radar-header">
+        <span>⚡ SPEED RADAR</span>
+      </div>
+      <div class="radar-speed" id="radar-speed-num">--.- <span>KM/H</span></div>
+      <div class="radar-details" id="radar-details-text">READY FOR DELIVERY</div>
+    </div>
+
+    <!-- 3. Shot Telemetry Replay Banner (Center Screen Overlay) -->
+    <div class="telemetry-banner" id="telemetry-banner">
+      <div class="telemetry-shot-name" id="telem-shot-name">GLORIOUS COVER DRIVE</div>
+      <div class="telemetry-row">
+        <div class="telemetry-tag" id="telem-timing-tag">PERFECT (+12ms)</div>
+        <div class="telemetry-tag power" id="telem-power-tag">⚡ 94% POWER</div>
+        <div class="telemetry-stat">Speed: <strong id="telem-speed">158 km/h</strong></div>
+        <div class="telemetry-stat">Distance: <strong id="telem-dist">92m</strong></div>
+      </div>
+    </div>
+
+    <!-- 4. Dynamic Shot Timing / Perfect Meter (Visual Guide) -->
+    <div class="timing-meter-container" id="timing-meter-container">
+      <div class="meter-header-row">
+        <span>◀ EARLY</span>
+        <span class="meter-center-label" id="meter-center-label">PERFECT ZONE: 75% (EASY - HIT SIXES EASILY!)</span>
+        <span>LATE ▶</span>
+      </div>
+      <div class="meter-track">
+        <div class="meter-zone-early"></div>
+        <div class="meter-zone-perfect" id="meter-zone-perfect" style="width: 75%;"></div>
+        <div class="meter-zone-late"></div>
+        <div class="meter-needle" id="meter-needle" style="left: 50%;"></div>
+      </div>
+    </div>
+
+    <!-- 5. Webcam Motion PiP Window (Top Right) -->
+    <div class="webcam-pip" id="webcam-pip" style="display: none;">
+      <div class="pip-header">
+        <span>📷 MOTION BAT</span>
+        <span id="pip-status-dot" style="color: #c4ff36;">● LIVE</span>
+      </div>
+      <div class="pip-video-wrapper">
+        <video id="webcam-video" autoplay playsinline muted></video>
+        <canvas id="webcam-canvas" width="64" height="48" style="display: none;"></canvas>
+        <div class="pip-motion-bar-container">
+          <div class="pip-motion-bar" id="pip-motion-bar"></div>
+        </div>
+      </div>
+      <div class="pip-hint">Stand back & swing your arm!</div>
+    </div>
+
+    <!-- Next Ball / Bowler Run-up CTA (Anchored Bottom-Right) -->
+    <button class="next-ball-cta" id="next-ball-btn">
+      <span>⚡ BOWL NEXT BALL</span>
+    </button>
+
+    <!-- Guard & Footwork Adjustment Bar (Anchored Bottom-Left) -->
+    <div class="guard-adjust-bar" id="guard-adjust-bar">
+      <button class="guard-btn" id="guard-left-btn" title="Shuffle Towards Off-Side [A or ◄]">
+        <span>◀</span> <span>OFF</span> <kbd>A</kbd>
+      </button>
+      <div class="guard-label">GUARD</div>
+      <button class="guard-btn" id="guard-right-btn" title="Shuffle Towards Leg-Side [D or ►]">
+        <kbd>D</kbd> <span>LEG</span> <span>▶</span>
+      </button>
+    </div>
+
+    <!-- 6. Quick Shot Action Bar (Expanded for all lengths & directions) -->
+    <div class="shot-action-bar">
+      <button class="shot-btn" data-shot="cover_drive">
+        Cover Drive <span>[1]</span>
+      </button>
+      <button class="shot-btn" data-shot="straight_drive">
+        Straight Drive <span>[2]</span>
+      </button>
+      <button class="shot-btn" data-shot="pull_shot">
+        Pull Shot <span>[3]</span>
+      </button>
+      <button class="shot-btn" data-shot="square_cut">
+        Square Cut <span>[4]</span>
+      </button>
+      <button class="shot-btn" data-shot="helicopter">
+        Helicopter <span>[5]</span>
+      </button>
+      <button class="shot-btn" data-shot="lofted_cover_drive">
+        Lofted Drive <span>[6]</span>
+      </button>
+      <button class="shot-btn" data-shot="upper_cut">
+        Upper Cut <span>[7]</span>
+      </button>
+      <button class="shot-btn" data-shot="paddle_scoop">
+        Paddle Scoop <span>[8]</span>
+      </button>
+      <button class="shot-btn" data-shot="reverse_sweep">
+        Reverse Sweep <span>[R]</span>
+      </button>
+      <button class="shot-btn" data-shot="defend">
+        Defend <span>[D]</span>
+      </button>
+    </div>
+
+    <!-- 7. Lower-Third Broadcast Score Ticker -->
+    <footer class="broadcast-ticker">
+      <!-- Team Score & Target Equation -->
+      <div class="ticker-score-group">
+        <div class="team-badge" id="team-badge">IND</div>
+        <div class="main-score" id="score-display">0/0 <span>(0.0)</span></div>
+        <div class="match-equation" id="match-equation">Target: 19 | Need 19 off 6 balls</div>
+      </div>
+
+      <!-- Active Batsman & Bowler Strips -->
+      <div class="player-strips">
+        <div class="player-card">
+          <div class="player-name">
+            <span class="badge-dot"></span>
+            <span id="batsman-name">Virat C.*</span>
+          </div>
+          <div class="player-stats">
+            <strong id="batsman-runs">0</strong> (<span id="batsman-balls">0</span>) | 4s: <span id="batsman-4s">0</span> 6s: <span id="batsman-6s">0</span> | SR: <span id="batsman-sr">0.0</span>
+          </div>
+        </div>
+
+        <div class="player-card">
+          <div class="player-name">
+            <span id="bowler-name">Jasprit B.</span>
+          </div>
+          <div class="player-stats">
+            <span id="bowler-overs">0.0</span> - <span id="bowler-runs">0</span> - <span id="bowler-wickets">0</span> | <span id="bowler-type">Express Fast</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Over Ball Timeline -->
+      <div class="over-timeline" id="over-timeline">
+        <div class="ball-bubble"></div>
+        <div class="ball-bubble"></div>
+        <div class="ball-bubble"></div>
+        <div class="ball-bubble"></div>
+        <div class="ball-bubble"></div>
+        <div class="ball-bubble"></div>
+      </div>
+    </footer>
+
+    <!-- 8. 360° Wagon Wheel Modal -->
+    <div class="modal-overlay" id="wagon-modal">
+      <div class="modal-content" style="text-align: center;">
+        <div class="modal-header">
+          <div class="modal-title">360° Innings Wagon Wheel</div>
+          <button class="close-modal-btn" data-close="wagon-modal">&times;</button>
+        </div>
+        <canvas id="wagon-canvas" width="380" height="380" style="margin: 0 auto; display: block;"></canvas>
+        <div style="font-size: 12px; color: var(--text-muted); margin-top: 12px; display: flex; justify-content: center; gap: 14px;">
+          <span style="color: var(--lime);">■ Sixes (6s)</span>
+          <span style="color: var(--cyan);">■ Fours (4s)</span>
+          <span style="color: var(--gold);">■ 1s & 2s</span>
+          <span style="color: var(--red);">■ Wickets</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 9. Player & Bat Customizer Modal -->
+    <div class="modal-overlay" id="custom-modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div class="modal-title">Player & Bat Customizer</div>
+          <button class="close-modal-btn" data-close="custom-modal">&times;</button>
+        </div>
+
+        <div class="custom-row">
+          <div class="custom-label">Select Batsman Profile</div>
+          <select id="player-profile-select" style="background: rgba(255,255,255,0.08); color: #fff; padding: 10px; border-radius: 8px; border: 1px solid var(--panel-border);">
+            <option value="Virat C.">Virat C. (Drive Specialist)</option>
+            <option value="Rohit S.">Rohit S. (Pull Shot Master)</option>
+            <option value="MS D.">MS D. (Helicopter Finisher)</option>
+            <option value="Ben S.">Ben S. (Power All-Rounder)</option>
+          </select>
+        </div>
+
+        <div class="custom-row">
+          <div class="custom-label">Bat Skin & Grain</div>
+          <div class="skin-options">
+            <button class="skin-btn active" data-skin="willow">English Willow</button>
+            <button class="skin-btn" data-skin="gold">Golden Flame</button>
+            <button class="skin-btn" data-skin="carbon">Obsidian Carbon</button>
+            <button class="skin-btn" data-skin="neon">Neon Striker</button>
+          </div>
+        </div>
+
+        <div class="custom-row">
+          <div class="custom-label">Batting Stance</div>
+          <div style="display: flex; gap: 10px;">
+            <button class="skin-btn active" id="righty-btn" style="flex: 1;">Right Handed</button>
+            <button class="skin-btn" id="lefty-btn" style="flex: 1;">Left Handed</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 10. Match Results Summary Modal -->
+    <div class="modal-overlay" id="result-modal">
+      <div class="modal-content" style="text-align: center;">
+        <div class="modal-title" id="result-title" style="font-size: 28px; margin-bottom: 8px;">VICTORY!</div>
+        <div id="result-subtitle" style="font-size: 16px; color: var(--gold); margin-bottom: 18px;">Won by 4 Wickets</div>
+        
+        <div style="background: rgba(255,255,255,0.05); padding: 16px; border-radius: 12px; margin-bottom: 20px; text-align: left;">
+          <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 4px;">Top Scorer</div>
+          <div style="font-size: 18px; font-weight: 800;" id="result-batter-stat">Virat C. - 24* (5)</div>
+          <div style="font-size: 12px; color: var(--cyan); margin-top: 4px;" id="result-sr-stat">Strike Rate: 480.0</div>
+        </div>
+
+        <button class="next-ball-cta" id="play-again-btn" style="position: static; transform: none; width: 100%; justify-content: center;">
+          PLAY AGAIN
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Module Entry -->
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

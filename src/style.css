@@ -1,0 +1,846 @@
+:root {
+  --bg-dark: #0a0f18;
+  --panel-bg: rgba(13, 20, 34, 0.88);
+  --panel-border: rgba(255, 255, 255, 0.12);
+  --lime: #c4ff36;
+  --cyan: #00e5ff;
+  --gold: #facc15;
+  --red: #ef4444;
+  --purple: #a855f7;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+  --font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+}
+
+body {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background-color: var(--bg-dark);
+  font-family: var(--font-family);
+  color: var(--text-main);
+}
+
+#canvas-container {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.swipe-trail-canvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* Floating swipe power badge */
+.swipe-power-badge {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  background: rgba(13, 20, 34, 0.9);
+  border: 1px solid var(--lime);
+  color: var(--lime);
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  pointer-events: none;
+  z-index: 15;
+  box-shadow: 0 0 12px rgba(196, 255, 54, 0.4);
+  transition: opacity 0.2s;
+}
+
+/* -------------------------------------------------------------
+   TOP BROADCAST HEADER BAR
+   ------------------------------------------------------------- */
+.broadcast-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 64px;
+  background: linear-gradient(180deg, rgba(6, 11, 20, 0.95) 0%, rgba(6, 11, 20, 0.6) 80%, transparent 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  z-index: 10;
+  backdrop-filter: blur(8px);
+}
+
+.brand-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand-icon {
+  width: 32px;
+  height: 32px;
+  background: var(--lime);
+  color: #000;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 18px;
+  box-shadow: 0 0 15px rgba(196, 255, 54, 0.5);
+}
+
+.brand-title {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.brand-title span {
+  color: var(--lime);
+}
+
+.header-center-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mode-tabs, .diff-tabs {
+  display: flex;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-border);
+}
+
+.mode-btn, .diff-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 11px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-transform: uppercase;
+}
+
+.mode-btn:hover, .diff-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.mode-btn.active {
+  background: var(--lime);
+  color: #000;
+  font-weight: 700;
+  box-shadow: 0 0 10px rgba(196, 255, 54, 0.35);
+}
+
+.diff-btn.active[data-diff="easy"] { background: #22c55e; color: #000; font-weight: 800; box-shadow: 0 0 12px rgba(34, 197, 94, 0.5); }
+.diff-btn.active[data-diff="medium"] { background: #eab308; color: #000; font-weight: 800; box-shadow: 0 0 12px rgba(234, 179, 8, 0.5); }
+.diff-btn.active[data-diff="hard"] { background: #f97316; color: #fff; font-weight: 800; box-shadow: 0 0 12px rgba(249, 115, 22, 0.5); }
+.diff-btn.active[data-diff="expert"] { background: #ef4444; color: #fff; font-weight: 800; box-shadow: 0 0 15px rgba(239, 68, 68, 0.6); }
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--panel-border);
+  color: var(--text-main);
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s;
+}
+
+.icon-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: var(--lime);
+  color: var(--lime);
+}
+
+.icon-btn.active-glow {
+  background: rgba(196, 255, 54, 0.15);
+  border-color: var(--lime);
+  color: var(--lime);
+  box-shadow: 0 0 10px rgba(196, 255, 54, 0.3);
+}
+
+/* -------------------------------------------------------------
+   SPEED RADAR (Top Left)
+   ------------------------------------------------------------- */
+.speed-radar {
+  position: absolute;
+  top: 76px;
+  left: 20px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  padding: 10px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  backdrop-filter: blur(12px);
+  z-index: 10;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.radar-header {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--cyan);
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+
+.radar-speed {
+  font-size: 28px;
+  font-weight: 900;
+  color: #fff;
+  line-height: 1;
+}
+
+.radar-speed span {
+  font-size: 13px;
+  color: var(--text-muted);
+  font-weight: 600;
+  margin-left: 4px;
+}
+
+.radar-details {
+  font-size: 11px;
+  color: var(--gold);
+  font-weight: 600;
+}
+
+/* -------------------------------------------------------------
+   DYNAMIC SHOT TIMING / PERFECT METER (Moved to Top Center)
+   Completely unblocks the 3D pitch and stumps!
+   ------------------------------------------------------------- */
+.timing-meter-container {
+  position: absolute;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(85vw, 420px);
+  background: rgba(13, 20, 34, 0.88);
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  padding: 7px 14px;
+  backdrop-filter: blur(12px);
+  z-index: 10;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.meter-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.meter-header-row span { color: var(--text-muted); }
+.meter-header-row .meter-center-label {
+  color: var(--lime);
+  text-transform: uppercase;
+  font-size: 11px;
+}
+
+.meter-track {
+  position: relative;
+  width: 100%;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  display: flex;
+}
+
+.meter-zone-early, .meter-zone-late {
+  flex: 1;
+  background: rgba(239, 68, 68, 0.25);
+}
+
+.meter-zone-perfect {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 75%;
+  background: linear-gradient(90deg, rgba(34, 197, 94, 0.75) 0%, rgba(196, 255, 54, 0.95) 50%, rgba(34, 197, 94, 0.75) 100%);
+  border-left: 2px solid #fff;
+  border-right: 2px solid #fff;
+  box-shadow: 0 0 12px rgba(196, 255, 54, 0.6);
+  transition: width 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.meter-needle {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: 50%;
+  width: 4px;
+  background: #ffffff;
+  border-radius: 2px;
+  box-shadow: 0 0 10px #ffffff, 0 0 18px var(--cyan);
+  transform: translateX(-50%);
+  transition: left 0.12s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+  z-index: 5;
+}
+
+/* -------------------------------------------------------------
+   NEXT BALL CTA (Moved to Bottom-Right)
+   No longer sits in the middle of the pitch!
+   ------------------------------------------------------------- */
+.next-ball-cta {
+  position: absolute;
+  bottom: 86px;
+  right: 24px;
+  background: var(--lime);
+  color: #000;
+  border: none;
+  font-weight: 900;
+  font-size: 13px;
+  padding: 10px 22px;
+  border-radius: 30px;
+  cursor: pointer;
+  z-index: 15;
+  box-shadow: 0 6px 20px rgba(196, 255, 54, 0.5);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.2s;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.next-ball-cta:hover {
+  transform: scale(1.05);
+  box-shadow: 0 10px 28px rgba(196, 255, 54, 0.7);
+}
+
+.next-ball-cta:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+  transform: none;
+}
+
+/* -------------------------------------------------------------
+   GUARD ADJUSTMENT BAR (Anchored Bottom-Left)
+   ------------------------------------------------------------- */
+.guard-adjust-bar {
+  position: absolute;
+  bottom: 86px;
+  left: 20px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(13, 20, 34, 0.88);
+  border: 1px solid var(--panel-border);
+  padding: 5px 10px;
+  border-radius: 24px;
+  backdrop-filter: blur(12px);
+  z-index: 15;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  transition: opacity 0.25s, transform 0.25s;
+}
+
+.guard-adjust-bar.dimmed {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.guard-label {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--text-muted);
+  letter-spacing: 0.5px;
+  padding: 0 4px;
+}
+
+.guard-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #fff;
+  padding: 5px 9px;
+  border-radius: 16px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.18s;
+}
+
+.guard-btn:hover {
+  background: rgba(196, 255, 54, 0.2);
+  border-color: var(--lime);
+  color: var(--lime);
+  transform: translateY(-1px);
+}
+
+.guard-btn kbd {
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 9px;
+  color: var(--lime);
+  font-family: inherit;
+}
+
+/* -------------------------------------------------------------
+   SHOT TELEMETRY REPLAY BANNER (Center Screen)
+   ------------------------------------------------------------- */
+.telemetry-banner {
+  position: absolute;
+  top: 22%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.9);
+  background: linear-gradient(135deg, rgba(16, 24, 40, 0.94) 0%, rgba(20, 32, 54, 0.94) 100%);
+  border: 2px solid var(--lime);
+  border-radius: 16px;
+  padding: 14px 28px;
+  text-align: center;
+  backdrop-filter: blur(16px);
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0;
+  transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7), 0 0 25px rgba(196, 255, 54, 0.3);
+}
+
+.telemetry-banner.visible {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.telemetry-shot-name {
+  font-size: 24px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: #fff;
+  margin-bottom: 6px;
+}
+
+.telemetry-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 6px;
+}
+
+.telemetry-tag {
+  background: rgba(196, 255, 54, 0.15);
+  color: var(--lime);
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.6px;
+}
+
+.telemetry-tag.power {
+  background: rgba(0, 229, 255, 0.18);
+  color: var(--cyan);
+}
+
+.telemetry-tag.early { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+.telemetry-tag.late { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+
+.telemetry-stat {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.telemetry-stat strong {
+  color: #fff;
+  font-size: 15px;
+}
+
+/* -------------------------------------------------------------
+   WEBCAM MINI PIP WINDOW (Top Right)
+   ------------------------------------------------------------- */
+.webcam-pip {
+  position: absolute;
+  top: 76px;
+  right: 20px;
+  width: 155px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  overflow: hidden;
+  backdrop-filter: blur(12px);
+  z-index: 10;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+}
+
+.pip-header {
+  padding: 5px 8px;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--lime);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.pip-video-wrapper {
+  position: relative;
+  width: 100%;
+  height: 95px;
+  background: #000;
+}
+
+.pip-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+.pip-motion-bar-container {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.pip-motion-bar {
+  width: 0%;
+  height: 100%;
+  background: var(--lime);
+  transition: width 0.08s ease-out;
+}
+
+.pip-hint {
+  padding: 4px 6px;
+  font-size: 9px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* -------------------------------------------------------------
+   QUICK SHOT TOUCH BAR (Docked neatly above Ticker)
+   ------------------------------------------------------------- */
+.shot-action-bar {
+  position: absolute;
+  bottom: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 5px;
+  z-index: 10;
+  background: rgba(13, 20, 34, 0.65);
+  padding: 4px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(8px);
+  max-width: 90vw;
+  overflow-x: auto;
+}
+
+.shot-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #fff;
+  padding: 5px 9px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+
+.shot-btn span {
+  font-size: 8px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.shot-btn:hover, .shot-btn:active {
+  background: var(--lime);
+  color: #000;
+  border-color: var(--lime);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(196, 255, 54, 0.4);
+}
+
+.shot-btn:hover span, .shot-btn:active span {
+  color: #000;
+}
+
+/* -------------------------------------------------------------
+   LOWER-THIRD BROADCAST SCORE TICKER
+   ------------------------------------------------------------- */
+.broadcast-ticker {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 72px;
+  background: linear-gradient(0deg, rgba(6, 11, 20, 0.98) 0%, rgba(10, 16, 28, 0.9) 80%, transparent 100%);
+  border-top: 1px solid var(--panel-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  z-index: 10;
+  backdrop-filter: blur(12px);
+}
+
+.ticker-score-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.team-badge {
+  background: #1e3a8a;
+  color: #fff;
+  font-weight: 900;
+  font-size: 13px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  letter-spacing: 1px;
+}
+
+.main-score {
+  font-size: 28px;
+  font-weight: 900;
+  color: #fff;
+  letter-spacing: 0.5px;
+}
+
+.main-score span {
+  font-size: 14px;
+  color: var(--text-muted);
+  font-weight: 600;
+  margin-left: 4px;
+}
+
+.match-equation {
+  font-size: 12px;
+  color: var(--gold);
+  font-weight: 700;
+  background: rgba(250, 204, 21, 0.12);
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(250, 204, 21, 0.25);
+}
+
+.player-strips {
+  display: flex;
+  gap: 20px;
+}
+
+.player-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.player-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.player-name .badge-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--lime);
+  border-radius: 50%;
+}
+
+.player-stats {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.player-stats strong {
+  color: #fff;
+}
+
+.over-timeline {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ball-bubble {
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.ball-bubble.four {
+  background: var(--cyan);
+  color: #000;
+  border-color: var(--cyan);
+}
+
+.ball-bubble.six {
+  background: var(--lime);
+  color: #000;
+  border-color: var(--lime);
+  box-shadow: 0 0 10px rgba(196, 255, 54, 0.6);
+}
+
+.ball-bubble.wicket {
+  background: var(--red);
+  color: #fff;
+  border-color: var(--red);
+}
+
+/* -------------------------------------------------------------
+   MODALS
+   ------------------------------------------------------------- */
+.modal-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 10, 18, 0.85);
+  backdrop-filter: blur(14px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.modal-overlay.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.modal-content {
+  background: #0f172a;
+  border: 1px solid var(--panel-border);
+  border-radius: 18px;
+  padding: 22px;
+  max-width: 520px;
+  width: 90%;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+  position: relative;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.modal-title {
+  font-size: 19px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.close-modal-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 24px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.custom-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.custom-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.skin-options {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.skin-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 2px solid transparent;
+  color: #fff;
+  padding: 9px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+}
+
+.skin-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.skin-btn.active {
+  border-color: var(--lime);
+  background: rgba(196, 255, 54, 0.1);
+  color: var(--lime);
+}
