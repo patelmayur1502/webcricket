@@ -218,32 +218,41 @@ export class Stadium {
   // High-Visibility 3D Zing Stumps & Bails with Glowing LEDs
   createZingStumps() {
     const stumpMat = new THREE.MeshStandardMaterial({
-      color: 0xf5cf8a, // Rich bright Ash wood
-      roughness: 0.35,
-      metalness: 0.15
+      color: 0xfcd34d, // Bright, rich English Ash wood
+      roughness: 0.28,
+      metalness: 0.12
     });
 
     const bandMat = new THREE.MeshStandardMaterial({
-      color: 0x111111, // Dark sponsor band around stumps
-      roughness: 0.5
+      color: 0x18181b, // Dark sponsor band around stumps
+      roughness: 0.4
     });
 
     this.zingLedMat = new THREE.MeshStandardMaterial({
-      color: 0x00e5ff,
-      emissive: 0x00e5ff,
-      emissiveIntensity: 0.85,
-      roughness: 0.2
+      color: 0x00f5ff,
+      emissive: 0x00f5ff,
+      emissiveIntensity: 1.35,
+      roughness: 0.15
     });
 
     const createWicketSet = (zPos, isBatterWicket = true) => {
       const group = new THREE.Group();
       group.position.set(0, 0, zPos);
 
-      // Pitch stump plate base marker
-      const baseGeo = new THREE.BoxGeometry(0.32, 0.015, 0.08);
-      const baseMesh = new THREE.Mesh(baseGeo, new THREE.MeshBasicMaterial({ color: 0xdddddd }));
-      baseMesh.position.y = 0.008;
+      // Pitch stump plate base marker (dark rubber base with metallic ring sockets)
+      const baseGeo = new THREE.BoxGeometry(0.36, 0.02, 0.10);
+      const baseMesh = new THREE.Mesh(baseGeo, new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6 }));
+      baseMesh.position.y = 0.01;
+      baseMesh.receiveShadow = true;
       group.add(baseMesh);
+
+      // Shadow decal on turf under stumps
+      const shadowGeo = new THREE.PlaneGeometry(0.42, 0.16);
+      const shadowMat = new THREE.MeshBasicMaterial({ color: 0x05101a, transparent: true, opacity: 0.55 });
+      const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
+      shadowMesh.rotation.x = -Math.PI / 2;
+      shadowMesh.position.y = 0.006;
+      group.add(shadowMesh);
 
       const posts = [];
       const stumpOffsets = [-0.114, 0, 0.114]; // Leg, Middle, Off
@@ -252,24 +261,34 @@ export class Stadium {
         const stumpGroup = new THREE.Group();
         stumpGroup.position.set(xOff, 0, 0);
 
+        // Chrome base socket ring
+        const socketGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.024, 16);
+        const socketMesh = new THREE.Mesh(socketGeo, new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.2 }));
+        socketMesh.position.y = 0.012;
+        stumpGroup.add(socketMesh);
+
         // Substantial wooden cylinder: radius 0.024m, height 0.72m
-        const cylGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.72, 16);
+        const cylGeo = new THREE.CylinderGeometry(0.024, 0.024, 0.72, 16);
         const postMesh = new THREE.Mesh(cylGeo, stumpMat);
         postMesh.position.y = 0.72 / 2;
         postMesh.castShadow = true;
         stumpGroup.add(postMesh);
 
         // Sponsor brand band in middle of stump
-        const bandGeo = new THREE.CylinderGeometry(0.0225, 0.0225, 0.18, 16);
+        const bandGeo = new THREE.CylinderGeometry(0.0245, 0.0245, 0.18, 16);
         const bandMesh = new THREE.Mesh(bandGeo, bandMat);
         bandMesh.position.y = 0.45;
         stumpGroup.add(bandMesh);
 
-        // Zing LED Strip down the center of each stump
-        const ledGeo = new THREE.BoxGeometry(0.009, 0.66, 0.009);
-        const ledMesh = new THREE.Mesh(ledGeo, this.zingLedMat);
-        ledMesh.position.set(0, 0.72 / 2, 0.019);
-        stumpGroup.add(ledMesh);
+        // Zing LED Strip down the center: front AND back for 360° visibility
+        const ledGeo = new THREE.BoxGeometry(0.010, 0.66, 0.009);
+        const ledMeshFront = new THREE.Mesh(ledGeo, this.zingLedMat);
+        ledMeshFront.position.set(0, 0.72 / 2, 0.020);
+        stumpGroup.add(ledMeshFront);
+
+        const ledMeshBack = new THREE.Mesh(ledGeo, this.zingLedMat);
+        ledMeshBack.position.set(0, 0.72 / 2, -0.020);
+        stumpGroup.add(ledMeshBack);
 
         group.add(stumpGroup);
         posts.push({
@@ -283,20 +302,20 @@ export class Stadium {
 
       // Bails on top
       const bails = [];
-      const bailMat = new THREE.MeshStandardMaterial({ color: 0xf5cf8a, roughness: 0.35 });
+      const bailMat = new THREE.MeshStandardMaterial({ color: 0xfcd34d, roughness: 0.28 });
       const bailOffsets = [-0.057, 0.057];
 
       bailOffsets.forEach((xOff) => {
         const bailGroup = new THREE.Group();
         bailGroup.position.set(xOff, 0.73, 0);
 
-        const bailGeo = new THREE.CylinderGeometry(0.01, 0.01, 0.115, 12);
+        const bailGeo = new THREE.CylinderGeometry(0.011, 0.011, 0.115, 12);
         const bailMesh = new THREE.Mesh(bailGeo, bailMat);
         bailMesh.rotation.z = Math.PI / 2;
         bailMesh.castShadow = true;
         bailGroup.add(bailMesh);
 
-        const bailLedGeo = new THREE.SphereGeometry(0.012, 8, 8);
+        const bailLedGeo = new THREE.SphereGeometry(0.014, 8, 8);
         const bailLed = new THREE.Mesh(bailLedGeo, this.zingLedMat);
         bailLed.position.set(0, 0, 0);
         bailGroup.add(bailLed);

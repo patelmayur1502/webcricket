@@ -5,36 +5,12 @@ export class CameraDirector {
     this.camera = camera;
     this.domElement = domElement;
 
-    this.mode = 'BATSMAN_POV'; // 'BATSMAN_POV', 'STUMPS_CAM', 'BROADCAST_TV', 'CHASE_CAM'
+    this.mode = 'BATSMAN_POV'; // 'BATSMAN_POV', 'STUMPS_CAM', 'BROADCAST_TV', 'CHASE_CAM', 'SIDE_ON'
     
-    // Preset camera positions calibrated so stumps, batsman, crease, and ball pitch are 100% clearly visible
-    this.presets = {
-      BATSMAN_POV: {
-        pos: new THREE.Vector3(0.58, 2.58, 14.0), // Elevated over-shoulder: stumps, batsman & entire pitch 100% visible
-        lookAt: new THREE.Vector3(-0.02, 0.70, 1.2),
-        fov: 46
-      },
-      STUMPS_CAM: {
-        pos: new THREE.Vector3(0.0, 2.1, 13.8), // Directly behind stumps
-        lookAt: new THREE.Vector3(0.0, 0.8, 1.0),
-        fov: 48
-      },
-      BROADCAST_TV: {
-        pos: new THREE.Vector3(0.0, 9.2, 24.5), // High grandstand broadcast angle
-        lookAt: new THREE.Vector3(0.0, 0.8, 1.5),
-        fov: 36
-      },
-      SIDE_ON: {
-        pos: new THREE.Vector3(14.0, 3.2, 9.1),
-        lookAt: new THREE.Vector3(0.0, 1.2, 9.1),
-        fov: 45
-      }
-    };
-
-    this.currentPos = this.presets.BATSMAN_POV.pos.clone();
-    this.currentTarget = this.presets.BATSMAN_POV.lookAt.clone();
-    this.targetPos = this.presets.BATSMAN_POV.pos.clone();
-    this.targetLook = this.presets.BATSMAN_POV.lookAt.clone();
+    this.currentPos = new THREE.Vector3(0.42, 2.90, 15.6);
+    this.currentTarget = new THREE.Vector3(-0.04, 0.62, 3.2);
+    this.targetPos = new THREE.Vector3(0.42, 2.90, 15.6);
+    this.targetLook = new THREE.Vector3(-0.04, 0.62, 3.2);
 
     this.targetBall = null;
     this.isTrackingBall = false;
@@ -42,15 +18,136 @@ export class CameraDirector {
     this.applyPreset('BATSMAN_POV');
   }
 
+  getDeviceProfile(width = window.innerWidth, height = window.innerHeight) {
+    const aspect = width / height;
+    if (aspect < 1.0) {
+      return { type: 'portrait', width, height, aspect };
+    } else if (height < 520) {
+      return { type: 'landscape_mobile', width, height, aspect };
+    } else {
+      return { type: 'desktop', width, height, aspect };
+    }
+  }
+
+  getPresetConfig(mode, profile = this.getDeviceProfile()) {
+    const { type, aspect } = profile;
+
+    if (mode === 'BATSMAN_POV') {
+      if (type === 'portrait') {
+        const dynFov = Math.max(62, Math.min(74, Math.round(48 / Math.max(0.45, aspect) * 0.72)));
+        return {
+          pos: new THREE.Vector3(0.32, 3.35, 16.5),
+          lookAt: new THREE.Vector3(-0.04, 0.62, 3.2),
+          fov: dynFov
+        };
+      } else if (type === 'landscape_mobile') {
+        return {
+          pos: new THREE.Vector3(0.42, 2.50, 15.0),
+          lookAt: new THREE.Vector3(-0.04, 0.58, 3.2),
+          fov: 44
+        };
+      } else {
+        return {
+          pos: new THREE.Vector3(0.42, 2.90, 15.6),
+          lookAt: new THREE.Vector3(-0.04, 0.62, 3.2),
+          fov: 48
+        };
+      }
+    }
+
+    if (mode === 'STUMPS_CAM') {
+      if (type === 'portrait') {
+        return {
+          pos: new THREE.Vector3(0.0, 2.7, 16.2),
+          lookAt: new THREE.Vector3(0.0, 0.72, 3.0),
+          fov: 62
+        };
+      } else if (type === 'landscape_mobile') {
+        return {
+          pos: new THREE.Vector3(0.0, 2.1, 14.8),
+          lookAt: new THREE.Vector3(0.0, 0.68, 3.0),
+          fov: 45
+        };
+      } else {
+        return {
+          pos: new THREE.Vector3(0.0, 2.35, 15.2),
+          lookAt: new THREE.Vector3(0.0, 0.72, 3.0),
+          fov: 48
+        };
+      }
+    }
+
+    if (mode === 'BROADCAST_TV') {
+      if (type === 'portrait') {
+        return {
+          pos: new THREE.Vector3(0.0, 11.5, 27.0),
+          lookAt: new THREE.Vector3(0.0, 0.7, 2.0),
+          fov: 54
+        };
+      } else if (type === 'landscape_mobile') {
+        return {
+          pos: new THREE.Vector3(0.0, 8.2, 23.5),
+          lookAt: new THREE.Vector3(0.0, 0.6, 2.0),
+          fov: 36
+        };
+      } else {
+        return {
+          pos: new THREE.Vector3(0.0, 9.8, 25.5),
+          lookAt: new THREE.Vector3(0.0, 0.7, 2.0),
+          fov: 38
+        };
+      }
+    }
+
+    if (mode === 'SIDE_ON') {
+      if (type === 'portrait') {
+        return {
+          pos: new THREE.Vector3(15.0, 3.6, 9.1),
+          lookAt: new THREE.Vector3(0.0, 1.0, 9.1),
+          fov: 54
+        };
+      } else if (type === 'landscape_mobile') {
+        return {
+          pos: new THREE.Vector3(13.0, 2.7, 9.1),
+          lookAt: new THREE.Vector3(0.0, 0.9, 9.1),
+          fov: 42
+        };
+      } else {
+        return {
+          pos: new THREE.Vector3(14.0, 3.2, 9.1),
+          lookAt: new THREE.Vector3(0.0, 1.2, 9.1),
+          fov: 45
+        };
+      }
+    }
+
+    return {
+      pos: new THREE.Vector3(0.42, 2.90, 15.6),
+      lookAt: new THREE.Vector3(-0.04, 0.62, 3.2),
+      fov: 48
+    };
+  }
+
+  handleResize(width = window.innerWidth, height = window.innerHeight) {
+    const profile = this.getDeviceProfile(width, height);
+    const cfg = this.getPresetConfig(this.mode, profile);
+    this.camera.fov = cfg.fov;
+    this.camera.updateProjectionMatrix();
+
+    if (!this.isTrackingBall) {
+      this.targetPos.copy(cfg.pos);
+      this.targetLook.copy(cfg.lookAt);
+    }
+  }
+
   setMode(mode) {
     this.mode = mode;
     this.isTrackingBall = false;
-    if (this.presets[mode]) {
-      this.targetPos.copy(this.presets[mode].pos);
-      this.targetLook.copy(this.presets[mode].lookAt);
-      this.camera.fov = this.presets[mode].fov;
-      this.camera.updateProjectionMatrix();
-    }
+    const cfg = this.getPresetConfig(mode);
+    this.targetPos.copy(cfg.pos);
+    this.targetLook.copy(cfg.lookAt);
+    this.camera.fov = cfg.fov;
+    this.camera.updateProjectionMatrix();
   }
 
   trackBall(ballGroup) {
@@ -64,15 +161,16 @@ export class CameraDirector {
   }
 
   applyPreset(name) {
-    const p = this.presets[name];
-    if (!p) return;
-    this.camera.position.copy(p.pos);
-    this.camera.lookAt(p.lookAt);
-    this.currentPos.copy(p.pos);
-    this.currentTarget.copy(p.lookAt);
-    this.targetPos.copy(p.pos);
-    this.targetLook.copy(p.lookAt);
-    this.camera.fov = p.fov;
+    this.mode = name;
+    this.isTrackingBall = false;
+    const cfg = this.getPresetConfig(name);
+    this.camera.position.copy(cfg.pos);
+    this.camera.lookAt(cfg.lookAt);
+    this.currentPos.copy(cfg.pos);
+    this.currentTarget.copy(cfg.lookAt);
+    this.targetPos.copy(cfg.pos);
+    this.targetLook.copy(cfg.lookAt);
+    this.camera.fov = cfg.fov;
     this.camera.updateProjectionMatrix();
   }
 

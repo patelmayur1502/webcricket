@@ -46,9 +46,15 @@ class CricketGame {
     this.container.appendChild(this.renderer.domElement);
 
     window.addEventListener('resize', () => {
-      this.camera.aspect = window.innerWidth / window.innerHeight;
-      this.camera.updateProjectionMatrix();
-      this.renderer.setSize(window.innerWidth, window.innerHeight);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      this.camera.aspect = w / h;
+      if (this.cameraDirector) {
+        this.cameraDirector.handleResize(w, h);
+      } else {
+        this.camera.updateProjectionMatrix();
+      }
+      this.renderer.setSize(w, h);
     });
   }
 
@@ -58,6 +64,7 @@ class CricketGame {
     this.physics = new PhysicsEngine(this.scene, this.stadium, this.characters);
     this.shots = new ShotSystem(this.physics, this.characters);
     this.cameraDirector = new CameraDirector(this.camera, this.renderer.domElement);
+    this.cameraDirector.handleResize(window.innerWidth, window.innerHeight);
 
     // Wagon wheel
     const wagonCanvas = document.getElementById('wagon-canvas');
@@ -130,13 +137,13 @@ class CricketGame {
     // Camera Toggle Button
     const camBtn = document.getElementById('cam-toggle-btn');
     const camLabel = document.getElementById('cam-label');
-    const camModes = ['BATSMAN_POV', 'BROADCAST_TV', 'CHASE_CAM'];
+    const camModes = ['BATSMAN_POV', 'STUMPS_CAM', 'BROADCAST_TV', 'CHASE_CAM'];
     let camIdx = 0;
     camBtn.addEventListener('click', () => {
       camIdx = (camIdx + 1) % camModes.length;
       const mode = camModes[camIdx];
       this.cameraDirector.setMode(mode);
-      camLabel.textContent = (mode === 'BATSMAN_POV') ? 'POV' : (mode === 'BROADCAST_TV' ? 'TV' : 'CHASE');
+      camLabel.textContent = (mode === 'BATSMAN_POV') ? 'POV' : (mode === 'STUMPS_CAM' ? 'STUMPS' : (mode === 'BROADCAST_TV' ? 'TV' : 'CHASE'));
     });
 
     // Bowler Select Button (for practice)
@@ -236,12 +243,85 @@ class CricketGame {
     const audioBtn = document.getElementById('audio-btn');
     const audioIcon = document.getElementById('audio-icon');
     let muted = false;
-    audioBtn.addEventListener('click', () => {
+    const toggleAudio = () => {
       sound.ensureContext();
       muted = !muted;
       sound.setMuted(muted);
       audioIcon.textContent = muted ? '🔇' : '🔊';
-    });
+      const mobAudioIcon = document.getElementById('mobile-audio-icon');
+      const mobAudioSub = document.getElementById('mobile-audio-sub');
+      if (mobAudioIcon) mobAudioIcon.textContent = muted ? '🔇' : '🔊';
+      if (mobAudioSub) mobAudioSub.textContent = muted ? 'Muted' : 'Sound On';
+    };
+    audioBtn.addEventListener('click', toggleAudio);
+
+    // Mobile Menu Modal & Item Bindings
+    const mobileMenuModal = document.getElementById('mobile-menu-modal');
+    const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+    if (mobileMenuBtn && mobileMenuModal) {
+      mobileMenuBtn.addEventListener('click', () => {
+        mobileMenuModal.classList.add('active');
+      });
+    }
+
+    const mobBowlerBtn = document.getElementById('mobile-bowler-btn');
+    if (mobBowlerBtn) {
+      mobBowlerBtn.addEventListener('click', () => {
+        bowlerBtn.click();
+        const b = BOWLER_TYPES[this.currentBowlerIndex];
+        const sub = document.getElementById('mobile-bowler-sub');
+        if (sub) sub.textContent = `${b.name} (${b.type})`;
+      });
+    }
+
+    const mobWagonBtn = document.getElementById('mobile-wagon-btn');
+    if (mobWagonBtn) {
+      mobWagonBtn.addEventListener('click', () => {
+        if (mobileMenuModal) mobileMenuModal.classList.remove('active');
+        document.getElementById('wagon-btn').click();
+      });
+    }
+
+    const mobCustomBtn = document.getElementById('mobile-custom-btn');
+    if (mobCustomBtn) {
+      mobCustomBtn.addEventListener('click', () => {
+        if (mobileMenuModal) mobileMenuModal.classList.remove('active');
+        document.getElementById('custom-btn').click();
+      });
+    }
+
+    const mobCamBtn = document.getElementById('mobile-cam-btn');
+    if (mobCamBtn) {
+      mobCamBtn.addEventListener('click', () => {
+        camBtn.click();
+        const sub = document.getElementById('mobile-cam-sub');
+        if (sub) sub.textContent = this.cameraDirector.mode.replace('_', ' ');
+      });
+    }
+
+    const mobWebcamBtn = document.getElementById('mobile-webcam-btn');
+    if (mobWebcamBtn) {
+      mobWebcamBtn.addEventListener('click', () => {
+        if (mobileMenuModal) mobileMenuModal.classList.remove('active');
+        webcamBtn.click();
+      });
+    }
+
+    const mobAudioBtn = document.getElementById('mobile-audio-btn');
+    if (mobAudioBtn) {
+      mobAudioBtn.addEventListener('click', toggleAudio);
+    }
+
+    // Dismiss swipe hint on first interaction
+    const swipeHint = document.getElementById('swipe-hint-pill');
+    const dismissSwipeHint = () => {
+      if (swipeHint) {
+        swipeHint.style.opacity = '0';
+        setTimeout(() => { if (swipeHint) swipeHint.style.display = 'none'; }, 400);
+      }
+      window.removeEventListener('pointerdown', dismissSwipeHint);
+    };
+    window.addEventListener('pointerdown', dismissSwipeHint, { once: true });
 
     // Play again button
     document.getElementById('play-again-btn').addEventListener('click', () => {

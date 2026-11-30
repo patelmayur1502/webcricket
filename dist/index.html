@@ -2,10 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>Antigravity Cricket 3D Pro | Next-Gen Stadium Experience</title>
-    <script type="module" crossorigin src="/assets/index-Bfx6MB9h.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-Ttvz-Jmj.css">
+    <script type="module" crossorigin src="/assets/index-CCQGxjo8.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DNNGtMWG.css">
   </head>
   <body>
     <!-- 3D WebGL Canvas Container -->
@@ -67,6 +67,11 @@
         <button class="icon-btn" id="audio-btn" title="Mute/Unmute Audio">
           <span id="audio-icon">🔊</span>
         </button>
+
+        <!-- Mobile Menu Toggle Button -->
+        <button class="icon-btn mobile-menu-btn" id="mobile-menu-btn" title="Menu & Extras">
+          <span>⚙️</span>
+        </button>
       </div>
     </header>
 
@@ -123,8 +128,14 @@
 
     <!-- Next Ball / Bowler Run-up CTA (Anchored Bottom-Right) -->
     <button class="next-ball-cta" id="next-ball-btn">
-      <span>⚡ BOWL NEXT BALL</span>
+      <span class="cta-full-text">⚡ BOWL NEXT BALL</span>
+      <span class="cta-short-text">⚡ BOWL</span>
     </button>
+
+    <!-- Mobile Swipe Batting Hint Pill -->
+    <div class="swipe-hint-pill" id="swipe-hint-pill">
+      <span>🏏</span> <span>Swipe across pitch to strike &bull; Left/Right buttons to move</span>
+    </div>
 
     <!-- Guard & Footwork Adjustment Bar (Anchored Bottom-Left) -->
     <div class="guard-adjust-bar" id="guard-adjust-bar">
@@ -283,6 +294,66 @@
         <button class="next-ball-cta" id="play-again-btn" style="position: static; transform: none; width: 100%; justify-content: center;">
           PLAY AGAIN
         </button>
+      </div>
+    </div>
+
+    <!-- 11. Mobile Quick Menu Modal -->
+    <div class="modal-overlay" id="mobile-menu-modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div class="modal-title">⚙️ Game Menu</div>
+          <button class="close-modal-btn" data-close="mobile-menu-modal">&times;</button>
+        </div>
+
+        <div class="mobile-menu-grid">
+          <button class="mobile-menu-item" id="mobile-bowler-btn">
+            <span class="menu-icon">🎯</span>
+            <div class="menu-text">
+              <strong>Change Bowler</strong>
+              <small id="mobile-bowler-sub">Jasprit B. (Fast)</small>
+            </div>
+          </button>
+
+          <button class="mobile-menu-item" id="mobile-wagon-btn">
+            <span class="menu-icon">📊</span>
+            <div class="menu-text">
+              <strong>Wagon Wheel</strong>
+              <small>View 360° Shot Map</small>
+            </div>
+          </button>
+
+          <button class="mobile-menu-item" id="mobile-custom-btn">
+            <span class="menu-icon">🏏</span>
+            <div class="menu-text">
+              <strong>Customizer</strong>
+              <small>Bat skin & stance</small>
+            </div>
+          </button>
+
+          <button class="mobile-menu-item" id="mobile-cam-btn">
+            <span class="menu-icon">🎥</span>
+            <div class="menu-text">
+              <strong>Camera View</strong>
+              <small id="mobile-cam-sub">Batsman POV</small>
+            </div>
+          </button>
+
+          <button class="mobile-menu-item" id="mobile-webcam-btn">
+            <span class="menu-icon">📷</span>
+            <div class="menu-text">
+              <strong>Motion Batting</strong>
+              <small>Webcam swing</small>
+            </div>
+          </button>
+
+          <button class="mobile-menu-item" id="mobile-audio-btn">
+            <span class="menu-icon" id="mobile-audio-icon">🔊</span>
+            <div class="menu-text">
+              <strong>Audio</strong>
+              <small id="mobile-audio-sub">Sound On</small>
+            </div>
+          </button>
+        </div>
       </div>
     </div>
 
