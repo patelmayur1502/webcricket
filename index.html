@@ -67,6 +67,12 @@
           <span id="audio-icon">🔊</span>
         </button>
 
+        <!-- Fullscreen Landscape Toggle (YouTube Style) -->
+        <button class="icon-btn fullscreen-btn" id="fullscreen-btn" title="Fullscreen Landscape (YouTube Style)">
+          <span id="fullscreen-icon">⛶</span>
+          <span id="fullscreen-label">FULLSCREEN</span>
+        </button>
+
         <!-- Mobile Menu Toggle Button -->
         <button class="icon-btn mobile-menu-btn" id="mobile-menu-btn" title="Menu & Extras">
           <span>⚙️</span>
@@ -136,14 +142,27 @@
       <span>🏏</span> <span>Swipe across pitch to strike &bull; Left/Right buttons to move</span>
     </div>
 
-    <!-- Guard & Footwork Adjustment Bar (Anchored Bottom-Left) -->
-    <div class="guard-adjust-bar" id="guard-adjust-bar">
-      <button class="guard-btn" id="guard-left-btn" title="Shuffle Towards Off-Side [A or ◄]">
-        <span>◀</span> <span>OFF</span> <kbd>A</kbd>
+    <!-- 5. Batsman Left / Right Movement Controls (High-Visibility & Touch-Friendly) -->
+    <div class="guard-adjust-bar" id="guard-adjust-bar" role="toolbar" aria-label="Batsman Left Right Movement">
+      <button class="guard-btn guard-btn-left" id="guard-left-btn" title="Move Batsman Left [A or ◄]">
+        <span class="guard-arrow">◀</span>
+        <span class="guard-text">LEFT</span>
+        <kbd class="guard-kbd">A</kbd>
       </button>
-      <div class="guard-label">GUARD</div>
-      <button class="guard-btn" id="guard-right-btn" title="Shuffle Towards Leg-Side [D or ►]">
-        <kbd>D</kbd> <span>LEG</span> <span>▶</span>
+
+      <div class="guard-center-status">
+        <span class="guard-status-title">BATSMAN POSITION</span>
+        <div class="guard-stance-pills">
+          <span class="stance-pill" id="stance-pill-off" title="Off-side (Left)">OFF</span>
+          <span class="stance-pill active" id="stance-pill-mid" title="Middle (Center)">MID</span>
+          <span class="stance-pill" id="stance-pill-leg" title="Leg-side (Right)">LEG</span>
+        </div>
+      </div>
+
+      <button class="guard-btn guard-btn-right" id="guard-right-btn" title="Move Batsman Right [D or ►]">
+        <span class="guard-text">RIGHT</span>
+        <span class="guard-arrow">▶</span>
+        <kbd class="guard-kbd">D</kbd>
       </button>
     </div>
 
@@ -350,6 +369,14 @@
             <div class="menu-text">
               <strong>Audio</strong>
               <small id="mobile-audio-sub">Sound On</small>
+            </div>
+          </button>
+
+          <button class="mobile-menu-item" id="mobile-fullscreen-btn">
+            <span class="menu-icon">⛶</span>
+            <div class="menu-text">
+              <strong>Fullscreen</strong>
+              <small id="mobile-fullscreen-sub">Rotate to Landscape</small>
             </div>
           </button>
         </div>

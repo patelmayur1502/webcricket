@@ -38,6 +38,23 @@ export class ControlsManager {
   }
 
   initListeners() {
+    // -------------------------------------------------------------
+    // PREVENT BROWSER SWIPE / RUBBER-BANDING / NAVIGATION GESTURES
+    // Ensures swipe events belong 100% to cricket batting!
+    // -------------------------------------------------------------
+    const preventBrowserGesture = (e) => {
+      if (e.target.closest('button, select, input, a, .modal-content, .mobile-menu-grid, .modal, .guard-adjust-bar')) {
+        return;
+      }
+      if (e.cancelable) {
+        e.preventDefault();
+      }
+    };
+
+    this.container.addEventListener('touchstart', preventBrowserGesture, { passive: false });
+    this.container.addEventListener('touchmove', preventBrowserGesture, { passive: false });
+    this.container.addEventListener('touchend', preventBrowserGesture, { passive: false });
+
     this.container.addEventListener('pointerdown', (e) => this.onPointerDown(e));
     window.addEventListener('pointermove', (e) => this.onPointerMove(e));
     window.addEventListener('pointerup', (e) => this.onPointerUp(e));
@@ -49,7 +66,11 @@ export class ControlsManager {
 
   onPointerDown(e) {
     // Ignore clicks on HUD buttons or modals
-    if (e.target.closest('button, select, input, .modal, .hud-card, .broadcast-header, .broadcast-ticker')) return;
+    if (e.target.closest('button, select, input, .modal, .hud-card, .broadcast-header, .broadcast-ticker, .guard-adjust-bar')) return;
+
+    if (e.cancelable) {
+      e.preventDefault();
+    }
 
     this.isDragging = true;
     this.hasTriggeredInStroke = false;
@@ -60,6 +81,10 @@ export class ControlsManager {
 
   onPointerMove(e) {
     if (!this.isDragging || !this.pointerStart) return;
+
+    if (e.cancelable) {
+      e.preventDefault();
+    }
 
     const now = performance.now();
     const dt = Math.max(8, now - this.pointerStartTime);

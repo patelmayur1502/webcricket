@@ -19,6 +19,7 @@ class CricketGame {
     this.initThree();
     this.initModules();
     this.initUI();
+    this.updateStanceUI();
     this.animate();
   }
 
@@ -85,6 +86,7 @@ class CricketGame {
       },
       (direction) => {
         this.characters.moveBatsman(direction);
+        this.updateStanceUI();
       }
     );
 
@@ -312,6 +314,111 @@ class CricketGame {
       mobAudioBtn.addEventListener('click', toggleAudio);
     }
 
+    // -------------------------------------------------------------
+    // FULLSCREEN + LANDSCAPE ORIENTATION LOCK (YouTube Style)
+    // -------------------------------------------------------------
+    const toggleFullscreenLandscape = async () => {
+      sound.ensureContext();
+      const isFs = !!(
+        document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        document.mozFullScreenElement ||
+        document.msFullscreenElement
+      );
+
+      if (!isFs) {
+        try {
+          const el = document.documentElement;
+          if (el.requestFullscreen) {
+            await el.requestFullscreen();
+          } else if (el.webkitRequestFullscreen) {
+            await el.webkitRequestFullscreen();
+          } else if (el.mozRequestFullScreen) {
+            await el.mozRequestFullScreen();
+          } else if (el.msRequestFullscreen) {
+            await el.msRequestFullscreen();
+          }
+        } catch (err) {
+          console.warn('Fullscreen request failed:', err);
+        }
+
+        // Lock screen to landscape orientation (YouTube style)
+        if (screen.orientation && screen.orientation.lock) {
+          try {
+            await screen.orientation.lock('landscape');
+          } catch (err) {
+            console.warn('Orientation lock failed:', err);
+          }
+        }
+      } else {
+        try {
+          if (document.exitFullscreen) {
+            await document.exitFullscreen();
+          } else if (document.webkitExitFullscreen) {
+            await document.webkitExitFullscreen();
+          } else if (document.mozCancelFullScreen) {
+            await document.mozCancelFullScreen();
+          } else if (document.msExitFullscreen) {
+            await document.msExitFullscreen();
+          }
+        } catch (err) {
+          console.warn('Exit fullscreen failed:', err);
+        }
+
+        if (screen.orientation && screen.orientation.unlock) {
+          try {
+            screen.orientation.unlock();
+          } catch (err) {
+            console.warn('Orientation unlock failed:', err);
+          }
+        }
+      }
+    };
+
+    const fsBtn = document.getElementById('fullscreen-btn');
+    if (fsBtn) {
+      fsBtn.addEventListener('click', toggleFullscreenLandscape);
+    }
+
+    const mobFsBtn = document.getElementById('mobile-fullscreen-btn');
+    if (mobFsBtn) {
+      mobFsBtn.addEventListener('click', () => {
+        if (mobileMenuModal) mobileMenuModal.classList.remove('active');
+        toggleFullscreenLandscape();
+      });
+    }
+
+    const syncFullscreenUI = () => {
+      const isFs = !!(
+        document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        document.mozFullScreenElement ||
+        document.msFullscreenElement
+      );
+      const fsIcon = document.getElementById('fullscreen-icon');
+      const fsLabel = document.getElementById('fullscreen-label');
+      const mobFsSub = document.getElementById('mobile-fullscreen-sub');
+
+      if (fsBtn) {
+        if (isFs) {
+          fsBtn.classList.add('active-glow');
+          if (fsIcon) fsIcon.textContent = '🗗';
+          if (fsLabel) fsLabel.textContent = 'EXIT';
+          if (mobFsSub) mobFsSub.textContent = 'Exit Fullscreen';
+        } else {
+          fsBtn.classList.remove('active-glow');
+          if (fsIcon) fsIcon.textContent = '⛶';
+          if (fsLabel) fsLabel.textContent = 'FULLSCREEN';
+          if (mobFsSub) mobFsSub.textContent = 'Rotate to Landscape';
+        }
+      }
+    };
+
+    document.addEventListener('fullscreenchange', syncFullscreenUI);
+    document.addEventListener('webkitfullscreenchange', syncFullscreenUI);
+    document.addEventListener('mozfullscreenchange', syncFullscreenUI);
+    document.addEventListener('MSFullscreenChange', syncFullscreenUI);
+
     // Dismiss swipe hint on first interaction
     const swipeHint = document.getElementById('swipe-hint-pill');
     const dismissSwipeHint = () => {
@@ -329,22 +436,49 @@ class CricketGame {
       this.match.reset(this.match.mode);
       this.wagonWheel.reset();
       this.stadium.resetStumps();
+      this.characters.resetBatsmanPosition();
+      this.updateStanceUI();
     });
 
-    // Guard / Footwork Adjustment Buttons
+    // High-Visibility Batsman Left / Right Movement Buttons
     const guardLeft = document.getElementById('guard-left-btn');
     const guardRight = document.getElementById('guard-right-btn');
     if (guardLeft) {
       guardLeft.addEventListener('click', (e) => {
         e.stopPropagation();
         this.characters.moveBatsman('left');
+        this.updateStanceUI();
+        sound.playHit('defend');
       });
     }
     if (guardRight) {
       guardRight.addEventListener('click', (e) => {
         e.stopPropagation();
         this.characters.moveBatsman('right');
+        this.updateStanceUI();
+        sound.playHit('defend');
       });
+    }
+  }
+
+  updateStanceUI() {
+    const offset = this.characters ? this.characters.batsmanOffset : 0;
+    const pillOff = document.getElementById('stance-pill-off');
+    const pillMid = document.getElementById('stance-pill-mid');
+    const pillLeg = document.getElementById('stance-pill-leg');
+
+    if (!pillOff || !pillMid || !pillLeg) return;
+
+    pillOff.classList.remove('active');
+    pillMid.classList.remove('active');
+    pillLeg.classList.remove('active');
+
+    if (offset <= -0.06) {
+      pillOff.classList.add('active'); // Off-side (Left)
+    } else if (offset >= 0.06) {
+      pillLeg.classList.add('active'); // Leg-side (Right)
+    } else {
+      pillMid.classList.add('active'); // Middle (Center)
     }
   }
 
