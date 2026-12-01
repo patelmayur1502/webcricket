@@ -324,6 +324,11 @@ export class ShotSystem {
     this.physics = physics;
     this.characters = characters;
     this.shotsHistory = [];
+    this.hasSwungThisBall = false;
+  }
+
+  resetForDelivery() {
+    this.hasSwungThisBall = false;
   }
 
   executeShot(requestedShotType, strokePower = 1.0, aimVector = null) {
@@ -333,6 +338,17 @@ export class ShotSystem {
     if (this.physics.ballState !== 'in_flight_to_bat') {
       return null;
     }
+
+    // Ignore accidental inputs immediately on release before ball enters batsman half
+    if (ball.pos.z < 1.5) {
+      return null;
+    }
+
+    // One committed swing per delivery prevents key-mash / repeat double swings
+    if (this.hasSwungThisBall) {
+      return null;
+    }
+    this.hasSwungThisBall = true;
 
     const lengthType = delivery ? delivery.lengthType : 'good';
     const lineType = (delivery && delivery.targetX < -0.1) ? 'off' : ((delivery && delivery.targetX > 0.1) ? 'leg' : 'middle');
@@ -365,9 +381,12 @@ export class ShotSystem {
     const isExpert = (diffSettings.id === 'expert');
     const isEasy = (diffSettings.id === 'easy');
 
-    // Factor batsman's lateral footwork / guard positioning
-    const batsmanX = (this.characters && this.characters.getBatsmanX) ? this.characters.getBatsmanX() : 0.22;
-    const batCenterline = batsmanX - 0.22;
+    // Factor batsman's lateral footwork / guard positioning (righty vs lefty stance)
+    const isLefty = this.characters && this.characters.handedness === 'left';
+    const batsmanX = (this.characters && this.characters.getBatsmanX)
+      ? this.characters.getBatsmanX()
+      : (isLefty ? -0.22 : 0.22);
+    const batCenterline = isLefty ? (batsmanX + 0.22) : (batsmanX - 0.22);
     const lateralDiff = Math.abs(ball.pos.x - batCenterline);
 
     // If player positioned themselves well in line with delivery, sweet-spot window gets a generous bonus!
@@ -384,15 +403,23 @@ export class ShotSystem {
 
     // Out of bounds miss checks
     if (ballZ < 7.3) {
+      sound.playWhoosh();
       return {
         hit: false,
         reason: 'miss_early',
+        shotName: shotDef.name,
+        timing: 'early',
+        meterHitPercent,
         feedback: `WAY TOO EARLY! (${dtMs}ms)`
       };
     } else if (ballZ > 10.4) {
+      sound.playWhoosh();
       return {
         hit: false,
         reason: 'miss_late',
+        shotName: shotDef.name,
+        timing: 'late',
+        meterHitPercent,
         feedback: `WAY TOO LATE! (+${dtMs}ms)`
       };
     }
@@ -447,6 +474,9 @@ export class ShotSystem {
       return {
         hit: false,
         reason: 'left_ball',
+        shotName: 'Duck & Leave',
+        timing: 'good',
+        meterHitPercent: 0,
         feedback: 'Well Left! Let the bouncer sail through.'
       };
     }

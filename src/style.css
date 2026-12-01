@@ -21,6 +21,13 @@
   -webkit-touch-callout: none;
 }
 
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
 html, body {
   width: 100%;
   height: 100%;
@@ -91,12 +98,12 @@ html, body {
   top: 0;
   left: 0;
   right: 0;
-  height: 64px;
+  height: calc(64px + env(safe-area-inset-top, 0px));
   background: linear-gradient(180deg, rgba(6, 11, 20, 0.95) 0%, rgba(6, 11, 20, 0.6) 80%, transparent 100%);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 20px;
+  padding: env(safe-area-inset-top, 0px) max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px));
   z-index: 10;
   backdrop-filter: blur(8px);
 }
@@ -546,6 +553,21 @@ html, body {
   transform: translate(-50%, -50%) scale(1);
 }
 
+.telemetry-banner.wicket {
+  border-color: var(--red);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7), 0 0 28px rgba(239, 68, 68, 0.45);
+}
+
+.telemetry-banner.miss {
+  border-color: var(--gold);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7), 0 0 24px rgba(250, 204, 21, 0.35);
+}
+
+.telemetry-banner.boundary {
+  border-color: var(--lime);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7), 0 0 32px rgba(196, 255, 54, 0.55);
+}
+
 .telemetry-shot-name {
   font-size: 24px;
   font-weight: 900;
@@ -723,13 +745,13 @@ html, body {
   bottom: 0;
   left: 0;
   right: 0;
-  height: 72px;
+  height: calc(72px + env(safe-area-inset-bottom, 0px));
   background: linear-gradient(0deg, rgba(6, 11, 20, 0.98) 0%, rgba(10, 16, 28, 0.9) 80%, transparent 100%);
   border-top: 1px solid var(--panel-border);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 24px;
+  padding: 0 max(24px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(24px, env(safe-area-inset-left, 0px));
   z-index: 10;
   backdrop-filter: blur(12px);
 }
@@ -1371,7 +1393,7 @@ html, body {
   /* Speed Radar */
   .speed-radar {
     top: 42px;
-    left: 10px;
+    left: max(10px, env(safe-area-inset-left, 0px));
     padding: 3px 7px;
     border-radius: 6px;
     gap: 1px;
@@ -1423,8 +1445,8 @@ html, body {
 
   /* Batsman Left / Right Movement (Bottom-Left) */
   .guard-adjust-bar {
-    bottom: 46px;
-    left: 10px;
+    bottom: calc(46px + env(safe-area-inset-bottom, 0px));
+    left: max(10px, env(safe-area-inset-left, 0px));
     padding: 3px 6px;
     gap: 4px;
     border-radius: 16px;
@@ -1453,8 +1475,8 @@ html, body {
 
   /* Bowl Next Ball CTA (Bottom-Right) */
   .next-ball-cta {
-    bottom: 46px;
-    right: 10px;
+    bottom: calc(46px + env(safe-area-inset-bottom, 0px));
+    right: max(10px, env(safe-area-inset-right, 0px));
     padding: 6px 14px;
     font-size: 11px;
     border-radius: 16px;
@@ -1539,4 +1561,46 @@ html, body {
     height: 200px !important;
   }
 }
+
+/* -------------------------------------------------------------
+   TABLET & MEDIUM DESKTOP GUARD (769px .. 1380px)
+   Prevents bottom shot bar from colliding with Left/Right & Bowl CTA,
+   and keeps top broadcast header single-row without overflow.
+   ------------------------------------------------------------- */
+@media (min-width: 769px) and (max-width: 1380px) and (min-height: 521px) {
+  .broadcast-header {
+    padding: 0 12px;
+    gap: 8px;
+  }
+
+  .brand-title {
+    font-size: 14px;
+  }
+
+  .mode-btn, .diff-btn {
+    font-size: 10px;
+    padding: 4px 7px;
+  }
+
+  .icon-btn {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+
+  .shot-action-bar {
+    bottom: 144px;
+    max-width: 94vw;
+  }
+
+  .guard-adjust-bar {
+    bottom: 84px;
+    left: max(14px, env(safe-area-inset-left, 0px));
+  }
+
+  .next-ball-cta {
+    bottom: 84px;
+    right: max(14px, env(safe-area-inset-right, 0px));
+  }
+}
+
 

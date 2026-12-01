@@ -11,6 +11,14 @@ export class WagonWheel {
   addShot(shot) {
     this.shots.push(shot);
     this.render();
+    return this.shots.length - 1;
+  }
+
+  updateShot(index, updates) {
+    if (index >= 0 && index < this.shots.length) {
+      Object.assign(this.shots[index], updates);
+      this.render();
+    }
   }
 
   reset() {

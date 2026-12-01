@@ -10,8 +10,12 @@ export class CharactersManager {
     this.batSkin = 'willow';
 
     this.batsmanOffset = 0; // -0.40 to +0.35 lateral shift
+    this.handedness = 'right';
     this.baseBatsmanX = 0.22;
     this.targetBatsmanX = 0.22;
+    this._batsmanResetDelay = 0;
+    this._footworkTimer = 0;
+    this._tempLookVec = new THREE.Vector3();
 
     this.build();
   }
@@ -237,6 +241,7 @@ export class CharactersManager {
     ctx.fillRect(238, 0, 18, 512);
 
     const bladeTex = new THREE.CanvasTexture(canvas);
+    bladeTex.colorSpace = THREE.SRGBColorSpace;
     this.bladeMat = new THREE.MeshStandardMaterial({
       map: bladeTex,
       roughness: 0.4,
@@ -274,12 +279,33 @@ export class CharactersManager {
     }
   }
 
+  setHandedness(handedness = 'right') {
+    this.handedness = handedness === 'left' ? 'left' : 'right';
+    this.baseBatsmanX = this.handedness === 'left' ? -0.22 : 0.22;
+    this.targetBatsmanX = this.baseBatsmanX + this.batsmanOffset;
+    if (this.batsman) {
+      this.batsman.group.position.x = this.targetBatsmanX;
+      this.setBatsmanStance();
+    }
+  }
+
   setBatsmanStance() {
     if (!this.batsman) return;
     const b = this.batsman;
 
-    b.group.rotation.y = -Math.PI / 2;
-    b.head.rotation.y = Math.PI / 2;
+    if (this.handedness === 'left') {
+      b.group.rotation.y = Math.PI / 2;
+      b.group.scale.x = -1;
+      b.head.rotation.y = Math.PI / 2;
+    } else {
+      b.group.rotation.y = -Math.PI / 2;
+      b.group.scale.x = 1;
+      b.head.rotation.y = Math.PI / 2;
+    }
+
+    b.torso.position.y = 1.24;
+    b.head.position.y = 1.58;
+    b.torso.rotation.set(0.08, 0, 0);
 
     b.leftLeg.legGroup.position.set(-0.13, 0.9, 0);
     b.leftLeg.legGroup.rotation.set(-0.15, 0, 0);
@@ -288,8 +314,6 @@ export class CharactersManager {
     b.rightLeg.legGroup.position.set(0.13, 0.9, 0);
     b.rightLeg.legGroup.rotation.set(-0.12, 0, 0);
     b.rightLeg.lowerLeg.rotation.set(0.22, 0, 0);
-
-    b.torso.rotation.set(0.08, 0, 0);
 
     b.leftArm.upperGroup.rotation.set(0.4, 0.2, -0.3);
     b.leftArm.foreArm.rotation.set(0.6, 0.1, 0);
@@ -412,6 +436,7 @@ export class CharactersManager {
     const torso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.22), jerseyMat);
     torso.position.y = 0.65;
     torso.rotation.x = 0.35;
+    torso.castShadow = true;
     keeperGroup.add(torso);
 
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 16), jerseyMat);
@@ -447,20 +472,24 @@ export class CharactersManager {
 
     const jerseyMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.6 });
     const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.7 });
+    const torsoGeo = new THREE.BoxGeometry(0.36, 0.46, 0.22);
+    const headGeo = new THREE.SphereGeometry(0.11, 14, 14);
+    const legGeo = new THREE.CylinderGeometry(0.07, 0.06, 0.86, 8);
 
     fieldPositions.forEach((pos) => {
       const fielderGroup = new THREE.Group();
       fielderGroup.position.set(pos.x, 0, pos.z);
 
-      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.46, 0.22), jerseyMat);
+      const torso = new THREE.Mesh(torsoGeo, jerseyMat);
       torso.position.y = 1.15;
+      torso.castShadow = true;
       fielderGroup.add(torso);
 
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 14), jerseyMat);
+      const head = new THREE.Mesh(headGeo, jerseyMat);
       head.position.y = 1.48;
       fielderGroup.add(head);
 
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.86, 8), pantsMat);
+      const leg = new THREE.Mesh(legGeo, pantsMat);
       leg.position.y = 0.43;
       fielderGroup.add(leg);
 
@@ -483,6 +512,7 @@ export class CharactersManager {
     this.batsman.activeShot = shotType;
     this.batsman.shotProgress = 0;
     this.batsman.shotPower = Math.max(0.5, power);
+    this._batsmanResetDelay = 0.65;
   }
 
   // Lateral footwork adjustment across crease (Left / Right guard shift)
@@ -508,12 +538,38 @@ export class CharactersManager {
     const kick = (direction === 'left' || direction === -1) ? -0.06 : 0.06;
     b.leftLeg.legGroup.position.x = -0.13 + kick;
     b.rightLeg.legGroup.position.x = 0.13 + kick;
-    setTimeout(() => {
-      if (b && b.animState === 'stance') {
-        b.leftLeg.legGroup.position.x = -0.13;
-        b.rightLeg.legGroup.position.x = 0.13;
+    this._footworkTimer = 0.12;
+  }
+
+  resetFielders() {
+    for (let i = 0; i < this.fielders.length; i++) {
+      const f = this.fielders[i];
+      f.group.position.copy(f.homePos);
+      f.group.lookAt(0, 0, 9.1);
+    }
+  }
+
+  updateFielders(dt, ballPos, ballState, fielderSpeed = 6.2) {
+    if (!ballPos || ballState !== 'hit') return;
+    let closest = null;
+    let minDistSq = Infinity;
+    for (let i = 0; i < this.fielders.length; i++) {
+      const f = this.fielders[i];
+      const dx = ballPos.x - f.group.position.x;
+      const dz = ballPos.z - f.group.position.z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < minDistSq) {
+        minDistSq = dSq;
+        closest = f;
       }
-    }, 120);
+    }
+    if (closest && minDistSq > 0.25 && minDistSq < 1200) {
+      const dist = Math.sqrt(minDistSq);
+      const step = Math.min(dist, fielderSpeed * dt);
+      closest.group.position.x += ((ballPos.x - closest.group.position.x) / dist) * step;
+      closest.group.position.z += ((ballPos.z - closest.group.position.z) / dist) * step;
+      closest.group.lookAt(ballPos.x, 0, ballPos.z);
+    }
   }
 
   getBatsmanX() {
@@ -530,17 +586,25 @@ export class CharactersManager {
     const b = this.batsman;
     b.animTime += dt;
 
-    // Smoothly slide batsman to chosen guard position
-    b.group.position.x += (this.targetBatsmanX - b.group.position.x) * Math.min(1.0, dt * 12.0);
+    // Frame-rate independent exponential slide to chosen guard position
+    const slideAlpha = 1 - Math.exp(-12.0 * dt);
+    b.group.position.x += (this.targetBatsmanX - b.group.position.x) * slideAlpha;
+
+    if (this._footworkTimer > 0) {
+      this._footworkTimer -= dt;
+      if (this._footworkTimer <= 0 && b.animState === 'stance') {
+        b.leftLeg.legGroup.position.x = -0.13;
+        b.rightLeg.legGroup.position.x = 0.13;
+      }
+    }
 
     if (b.animState === 'stance') {
       const tapCycle = Math.sin(b.animTime * 4.5);
       b.batGroup.rotation.x = 0.2 + (tapCycle > 0.4 ? tapCycle * 0.15 : 0);
       b.rightArm.upperGroup.rotation.x = 0.35 + (tapCycle > 0.4 ? tapCycle * 0.05 : 0);
 
-      if (this.bowler) {
-        b.head.lookAt(this.bowler.group.position.x, 1.5, this.bowler.group.position.z);
-      }
+      // Keep helmet visor & steel grill pointing down the pitch toward the bowler
+      b.head.rotation.y = Math.PI / 2;
     } else if (b.animState === 'executing') {
       b.shotProgress += dt * (3.8 * (b.shotPower || 1.0));
       const p = Math.min(b.shotProgress, 1.0);
@@ -626,12 +690,11 @@ export class CharactersManager {
       }
 
       if (p >= 1.0) {
-        setTimeout(() => {
+        this._batsmanResetDelay -= dt;
+        if (this._batsmanResetDelay <= 0) {
           this.setBatsmanStance();
           this.batsman.animState = 'stance';
-          b.torso.position.y = 1.24;
-          b.head.position.y = 1.58;
-        }, 650);
+        }
       }
     }
   }

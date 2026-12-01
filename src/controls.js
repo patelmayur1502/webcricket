@@ -1,11 +1,14 @@
 // Revamped Input & Batting Controls Engine
-// Immediate-response dynamic swipe with instant velocity-to-power calculation and 360° directional aiming.
+// Immediate-response dynamic swipe with instant velocity-to-power calculation,
+// 360-degree directional aiming, and clean modal/focus input isolation.
 
 export class ControlsManager {
-  constructor(canvasContainer, onExecuteShot, onMoveBatsman) {
+  constructor(canvasContainer, onExecuteShot, onMoveBatsman, options = {}) {
     this.container = canvasContainer;
     this.onExecuteShot = onExecuteShot;
     this.onMoveBatsman = onMoveBatsman;
+    this.onBowlNext = options.onBowlNext || null;
+    this.onEscape = options.onEscape || null;
 
     this.pointerStart = null;
     this.pointerStartTime = 0;
@@ -14,6 +17,10 @@ export class ControlsManager {
     this.keys = {};
 
     this.trailPoints = [];
+    this._trailDirty = false;
+    this._badgeFadeTimer = null;
+    this._badgeHideTimer = null;
+
     this.trailCanvas = document.createElement('canvas');
     this.trailCanvas.className = 'swipe-trail-canvas';
     this.container.appendChild(this.trailCanvas);
@@ -37,11 +44,12 @@ export class ControlsManager {
     this.trailCanvas.height = this.container.clientHeight || window.innerHeight;
   }
 
+  hasOpenModal() {
+    return !!document.querySelector('.modal-overlay.active');
+  }
+
   initListeners() {
-    // -------------------------------------------------------------
-    // PREVENT BROWSER SWIPE / RUBBER-BANDING / NAVIGATION GESTURES
-    // Ensures swipe events belong 100% to cricket batting!
-    // -------------------------------------------------------------
+    // Prevent browser swipe / rubber-banding / navigation gestures on canvas
     const preventBrowserGesture = (e) => {
       if (e.target.closest('button, select, input, a, .modal-content, .mobile-menu-grid, .modal, .guard-adjust-bar')) {
         return;
@@ -65,8 +73,10 @@ export class ControlsManager {
   }
 
   onPointerDown(e) {
-    // Ignore clicks on HUD buttons or modals
-    if (e.target.closest('button, select, input, .modal, .hud-card, .broadcast-header, .broadcast-ticker, .guard-adjust-bar')) return;
+    if (this.hasOpenModal()) return;
+    if (e.target.closest('button, select, input, .modal-overlay, .hud-card, .broadcast-header, .broadcast-ticker, .guard-adjust-bar, .shot-action-bar')) {
+      return;
+    }
 
     if (e.cancelable) {
       e.preventDefault();
@@ -76,7 +86,9 @@ export class ControlsManager {
     this.hasTriggeredInStroke = false;
     this.pointerStart = { x: e.clientX, y: e.clientY };
     this.pointerStartTime = performance.now();
-    this.trailPoints = [{ x: e.clientX, y: e.clientY, time: performance.now(), speed: 0 }];
+    this.trailPoints.length = 0;
+    this.trailPoints.push({ x: e.clientX, y: e.clientY, time: this.pointerStartTime, speed: 0 });
+    this._trailDirty = true;
   }
 
   onPointerMove(e) {
@@ -92,7 +104,6 @@ export class ControlsManager {
     const dy = e.clientY - this.pointerStart.y;
     const dist = Math.sqrt(dx * dx + dy * dy);
 
-    // Instantaneous swipe velocity (px/ms)
     const velocity = dist / dt;
 
     this.trailPoints.push({
@@ -102,27 +113,20 @@ export class ControlsManager {
       speed: velocity
     });
     if (this.trailPoints.length > 30) this.trailPoints.shift();
+    this._trailDirty = true;
 
-    // -------------------------------------------------------------
-    // IMMEDIATE SWIPE ACTIVATION
-    // As soon as swipe exceeds 25px, trigger the shot at THIS EXACT MILLISECOND!
-    // No more waiting for pointerup!
-    // -------------------------------------------------------------
+    // Immediate swipe activation above 26px threshold
     if (!this.hasTriggeredInStroke && dist >= 26) {
       this.hasTriggeredInStroke = true;
 
-      const normX = dx / dist; // -1 (off) to +1 (leg)
-      const normY = dy / dist; // -1 (aerial/up) to +1 (ground/down)
+      const normX = dx / dist;
+      const normY = dy / dist;
 
-      // Calculate stroke power (0.35 to 1.0)
-      // Fast swipe (velocity >= 1.6 px/ms) gives full 95-100% power
-      // Slow swipe gives controlled 45-60% placement
       const velNorm = Math.min(1.0, Math.max(0.0, (velocity - 0.25) / 1.45));
       const distBonus = Math.min(0.2, dist / 250);
       const strokePower = Math.min(1.0, Math.max(0.35, 0.4 + velNorm * 0.55 + distBonus));
       const powerPercent = Math.round(strokePower * 100);
 
-      // Show floating power badge at tip
       this.showPowerBadge(e.clientX, e.clientY, powerPercent);
 
       if (this.onExecuteShot) {
@@ -134,7 +138,6 @@ export class ControlsManager {
   onPointerUp(e) {
     if (!this.isDragging) return;
 
-    // If swipe was so fast it didn't trigger in move (e.g. flick on trackpad)
     if (!this.hasTriggeredInStroke && this.pointerStart) {
       const dt = Math.max(16, performance.now() - this.pointerStartTime);
       const dx = e.clientX - this.pointerStart.x;
@@ -145,14 +148,13 @@ export class ControlsManager {
         const normX = dx / dist;
         const normY = dy / dist;
         const velocity = dist / dt;
-        const strokePower = Math.min(1.0, Math.max(0.4, (velocity / 1.5)));
+        const strokePower = Math.min(1.0, Math.max(0.4, velocity / 1.5));
         this.showPowerBadge(e.clientX, e.clientY, Math.round(strokePower * 100));
 
         if (this.onExecuteShot) {
           this.onExecuteShot('auto', strokePower, { x: normX, y: normY });
         }
       } else {
-        // Quick tap: crisp straight drive punch
         this.showPowerBadge(e.clientX, e.clientY, 85);
         if (this.onExecuteShot) {
           this.onExecuteShot('straight_drive', 0.85, { x: 0, y: -0.6 });
@@ -166,20 +168,43 @@ export class ControlsManager {
 
   showPowerBadge(x, y, powerPercent) {
     if (!this.powerBadge) return;
+    if (this._badgeFadeTimer) clearTimeout(this._badgeFadeTimer);
+    if (this._badgeHideTimer) clearTimeout(this._badgeHideTimer);
+
     this.powerBadge.textContent = `⚡ ${powerPercent}% POWER`;
     this.powerBadge.style.left = `${x}px`;
     this.powerBadge.style.top = `${y - 30}px`;
     this.powerBadge.style.display = 'block';
     this.powerBadge.style.opacity = '1';
 
-    setTimeout(() => {
+    this._badgeFadeTimer = setTimeout(() => {
       this.powerBadge.style.opacity = '0';
-      setTimeout(() => { this.powerBadge.style.display = 'none'; }, 200);
+      this._badgeHideTimer = setTimeout(() => {
+        this.powerBadge.style.display = 'none';
+      }, 200);
     }, 700);
   }
 
   onKeyDown(e) {
+    if (e.code === 'Escape') {
+      if (this.onEscape) this.onEscape();
+      return;
+    }
+
+    // Ignore gameplay keybinds when typing/selecting inside UI controls or while modals are open
+    if (e.target && e.target.closest('input, select, textarea')) return;
+    if (this.hasOpenModal()) return;
+    if (e.repeat) return;
+
     this.keys[e.code] = true;
+
+    if (e.code === 'Enter' || e.code === 'KeyN') {
+      if (this.onBowlNext) {
+        e.preventDefault();
+        this.onBowlNext();
+      }
+      return;
+    }
 
     // Batsman Left / Right Footwork Movement (A / D or Arrow Keys)
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
@@ -201,9 +226,9 @@ export class ControlsManager {
 
         if (this.keys['ArrowLeft'] || this.keys['KeyA']) dirX = -0.7;
         else if (this.keys['ArrowRight'] || this.keys['KeyD']) dirX = 0.7;
-        
-        if (this.keys['ArrowUp'] || this.keys['KeyW']) dirY = -0.9; // Loft
-        else if (this.keys['ArrowDown'] || this.keys['KeyS']) dirY = 0.8; // Defense
+
+        if (this.keys['ArrowUp'] || this.keys['KeyW']) dirY = -0.9;
+        else if (this.keys['ArrowDown'] || this.keys['KeyS']) dirY = 0.8;
 
         this.onExecuteShot('auto', 0.95, { x: dirX, y: dirY });
       }
@@ -219,10 +244,9 @@ export class ControlsManager {
     else if (e.code === 'Digit6') this.onExecuteShot('lofted_cover_drive', 1.0);
     else if (e.code === 'Digit7') this.onExecuteShot('upper_cut', 1.0);
     else if (e.code === 'Digit8') this.onExecuteShot('paddle_scoop', 1.0);
-    else if (e.code === 'Digit0') this.onExecuteShot('defend', 0.5);
+    else if (e.code === 'Digit0' || e.code === 'KeyS') this.onExecuteShot('defend', 0.5);
 
     // Letter shortcuts
-    else if (e.code === 'KeyS') this.onExecuteShot('defend', 0.5);
     else if (e.code === 'KeyU') this.onExecuteShot('upper_cut', 1.0);
     else if (e.code === 'KeyH') this.onExecuteShot('helicopter', 1.0);
     else if (e.code === 'KeyR') this.onExecuteShot('reverse_sweep', 1.0);
@@ -234,35 +258,41 @@ export class ControlsManager {
 
   startTrailLoop() {
     const renderTrail = () => {
-      this.trailCtx.clearRect(0, 0, this.trailCanvas.width, this.trailCanvas.height);
+      if (this.trailPoints.length > 0 || this._trailDirty) {
+        this.trailCtx.clearRect(0, 0, this.trailCanvas.width, this.trailCanvas.height);
 
-      const now = performance.now();
-      this.trailPoints = this.trailPoints.filter((pt) => now - pt.time < 220);
-
-      if (this.trailPoints.length > 1) {
-        this.trailCtx.beginPath();
-        this.trailCtx.moveTo(this.trailPoints[0].x, this.trailPoints[0].y);
-
-        for (let i = 1; i < this.trailPoints.length; i++) {
-          const pt = this.trailPoints[i];
-          this.trailCtx.lineTo(pt.x, pt.y);
+        const now = performance.now();
+        while (this.trailPoints.length > 0 && now - this.trailPoints[0].time >= 220) {
+          this.trailPoints.shift();
         }
 
-        const latestSpeed = this.trailPoints[this.trailPoints.length - 1].speed || 1.0;
-        const isSuperFast = latestSpeed > 1.2;
+        if (this.trailPoints.length > 1) {
+          this.trailCtx.beginPath();
+          this.trailCtx.moveTo(this.trailPoints[0].x, this.trailPoints[0].y);
 
-        this.trailCtx.strokeStyle = isSuperFast ? '#ff0055' : '#c4ff36';
-        this.trailCtx.lineWidth = isSuperFast ? 8 : 6;
-        this.trailCtx.lineCap = 'round';
-        this.trailCtx.lineJoin = 'round';
-        this.trailCtx.shadowColor = isSuperFast ? '#ff0055' : '#c4ff36';
-        this.trailCtx.shadowBlur = 14;
-        this.trailCtx.stroke();
+          for (let i = 1; i < this.trailPoints.length; i++) {
+            const pt = this.trailPoints[i];
+            this.trailCtx.lineTo(pt.x, pt.y);
+          }
+
+          const latestSpeed = this.trailPoints[this.trailPoints.length - 1].speed || 1.0;
+          const isSuperFast = latestSpeed > 1.2;
+
+          this.trailCtx.strokeStyle = isSuperFast ? '#ff0055' : '#c4ff36';
+          this.trailCtx.lineWidth = isSuperFast ? 8 : 6;
+          this.trailCtx.lineCap = 'round';
+          this.trailCtx.lineJoin = 'round';
+          this.trailCtx.shadowColor = isSuperFast ? '#ff0055' : '#c4ff36';
+          this.trailCtx.shadowBlur = 14;
+          this.trailCtx.stroke();
+        } else {
+          this._trailDirty = false;
+        }
       }
 
       requestAnimationFrame(renderTrail);
     };
 
-    renderTrail();
+    requestAnimationFrame(renderTrail);
   }
 }

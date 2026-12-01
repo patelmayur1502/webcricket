@@ -126,7 +126,13 @@ export class PhysicsEngine {
     this.pitchPoint = null;
     this.bounceCount = 0;
     this.flightTime = 0;
-    this.trailPoints = [];
+    this.trailCount = 0;
+    this.trailHead = 0;
+    this._trailBuffer = Array.from({ length: 45 }, () => new THREE.Vector3());
+    this._dragVec = new THREE.Vector3();
+    this._prevPos = new THREE.Vector3();
+    this._stepPrevPos = new THREE.Vector3();
+    this._accumulator = 0;
 
     this.initBall();
     this.initPitchMarker();
@@ -164,6 +170,7 @@ export class PhysicsEngine {
     }
 
     const ballTex = new THREE.CanvasTexture(canvas);
+    ballTex.colorSpace = THREE.SRGBColorSpace;
     const ballMat = new THREE.MeshStandardMaterial({
       map: ballTex,
       roughness: 0.2,
@@ -342,10 +349,19 @@ export class PhysicsEngine {
     this.pitchPoint = null;
     this.bounceCount = 0;
     this.flightTime = 0;
-    this.trailPoints = [];
+    this.trailCount = 0;
+    this.trailHead = 0;
+    this._accumulator = 0;
+    if (this.characters?.resetFielders) {
+      this.characters.resetFielders();
+    }
+    if (this.ballTrail) {
+      this.ballTrail.material.color.setHex(0xc4ff36);
+    }
 
     const startPos = releasePos || new THREE.Vector3(0.0, 2.15, -9.2);
     this.ball.pos.copy(startPos);
+    this._stepPrevPos.copy(startPos);
     this.ball.group.position.copy(startPos);
 
     const dx = delivery.targetX - startPos.x;
@@ -418,10 +434,58 @@ export class PhysicsEngine {
 
     if (this.ballState === 'idle' || this.ballState === 'dead') return;
 
+    // Fixed-timestep physics sub-stepping (180 Hz) prevents tunnelling and frame-rate drift
+    const FIXED_DT = 1 / 180;
+    const MAX_STEPS = 12;
+    this._accumulator += dt;
+    let steps = 0;
+
+    while (this._accumulator >= FIXED_DT && steps < MAX_STEPS) {
+      this._stepPrevPos.copy(this.ball.pos);
+      this._stepPhysics(FIXED_DT, onBallEvent);
+      this._accumulator -= FIXED_DT;
+      steps++;
+      if (this.ballState === 'dead' || this.ballState === 'idle') {
+        this._accumulator = 0;
+        this._stepPrevPos.copy(this.ball.pos);
+        break;
+      }
+    }
+
+    // Interpolate rendered ball position between fixed physics steps (eliminates beat jitter at 60/144 Hz)
+    if (this.ballState !== 'dead' && this.ballState !== 'idle') {
+      const alpha = Math.max(0, Math.min(1, this._accumulator / FIXED_DT));
+      this.ball.group.position.lerpVectors(this._stepPrevPos, this.ball.pos, alpha);
+    }
+
+    this.ball.mesh.rotation.x += this.ball.rotSpeed * dt;
+    this.ball.mesh.rotation.y += this.ball.rotSpeed * 0.3 * dt;
+
+    // GC-free ring buffer for ball trail
+    this._trailBuffer[this.trailHead].copy(this.ball.pos);
+    this.trailHead = (this.trailHead + 1) % 45;
+    if (this.trailCount < 45) this.trailCount++;
+
+    const trailPos = this.ballTrail.geometry.attributes.position.array;
+    const startIdx = this.trailCount < 45 ? 0 : this.trailHead;
+    for (let i = 0; i < 45; i++) {
+      const slot = i < this.trailCount
+        ? this._trailBuffer[(startIdx + i) % 45]
+        : (this.trailCount > 0 ? this._trailBuffer[(startIdx + this.trailCount - 1) % 45] : this.ball.pos);
+      trailPos[i * 3] = slot.x;
+      trailPos[i * 3 + 1] = slot.y;
+      trailPos[i * 3 + 2] = slot.z;
+    }
+    this.ballTrail.geometry.attributes.position.needsUpdate = true;
+  }
+
+  _stepPhysics(dt, onBallEvent) {
     this.flightTime += dt;
     const gravity = -9.81;
 
     if (this.ballState === 'in_flight_to_bat') {
+      this._prevPos.copy(this.ball.pos);
+
       if (!this.hasPitched) {
         const swingForce = this.delivery.swingAmount * 1.1;
         this.ball.vel.x += swingForce * dt;
@@ -451,10 +515,17 @@ export class PhysicsEngine {
         }
       }
 
-      // Check bowled
-      if (this.ball.pos.z >= 9.8 && this.ball.pos.z <= 10.3) {
-        const distFromStumps = Math.abs(this.ball.pos.x);
-        if (distFromStumps < 0.17 && this.ball.pos.y < 0.76) {
+      // Swept plane check across batter stumps at z = 10.06 (zero tunnelling even at 155+ km/h)
+      const STUMP_Z = 10.06;
+      if (this._prevPos.z <= STUMP_Z && this.ball.pos.z >= STUMP_Z) {
+        const spanZ = Math.max(0.0001, this.ball.pos.z - this._prevPos.z);
+        const t = (STUMP_Z - this._prevPos.z) / spanZ;
+        const crossX = this._prevPos.x + (this.ball.pos.x - this._prevPos.x) * t;
+        const crossY = this._prevPos.y + (this.ball.pos.y - this._prevPos.y) * t;
+
+        if (Math.abs(crossX) < 0.16 && crossY >= 0 && crossY <= 0.76) {
+          this.ball.pos.set(crossX, crossY, STUMP_Z);
+          this.ball.group.position.copy(this.ball.pos);
           this.ballState = 'dead';
           this.stadium.triggerWicketExplosion(this.ball.vel);
           sound.playStumpsShatter();
@@ -486,9 +557,11 @@ export class PhysicsEngine {
       }
     } else if (this.ballState === 'hit') {
       const speed = this.ball.vel.length();
-      const drag = 0.0018 * speed * speed;
-      const dragVec = this.ball.vel.clone().normalize().multiplyScalar(-drag * dt);
-      this.ball.vel.add(dragVec);
+      if (speed > 0.001) {
+        const drag = 0.0018 * speed * speed;
+        this._dragVec.copy(this.ball.vel).divideScalar(speed).multiplyScalar(-drag * dt);
+        this.ball.vel.add(this._dragVec);
+      }
 
       this.ball.vel.y += gravity * dt;
       this.ball.pos.addScaledVector(this.ball.vel, dt);
@@ -510,6 +583,10 @@ export class PhysicsEngine {
       }
 
       const fielderSkill = this.difficulty.fielderSkill || 1.0;
+      if (this.characters?.updateFielders) {
+        this.characters.updateFielders(dt, this.ball.pos, 'hit', 5.2 * fielderSkill);
+      }
+
       const distFromCenter = Math.sqrt(this.ball.pos.x * this.ball.pos.x + this.ball.pos.z * this.ball.pos.z);
       const boundaryRadius = 68;
 
@@ -518,7 +595,6 @@ export class PhysicsEngine {
         const isSix = (this.bounceCount === 0);
 
         if (isSix) {
-          sound.playBatHit('perfect', 1.0);
           sound.playCrowdRoar('six');
         } else {
           sound.playCrowdRoar('four');
@@ -535,10 +611,58 @@ export class PhysicsEngine {
         return;
       }
 
-      if (this.ball.vel.length() < (0.45 * fielderSkill) && this.ball.pos.y <= this.ball.radius + 0.02) {
+      // Live fielder catch & ground intercept checks
+      const fielders = this.characters?.fielders || [];
+      const isEasy = this.difficulty.id === 'easy';
+      const canCatch = this.bounceCount === 0 && !isEasy && this.lastShotInfo && this.lastShotInfo.timing !== 'perfect';
+
+      for (let i = 0; i < fielders.length; i++) {
+        const fPos = fielders[i].group.position;
+        const dx = this.ball.pos.x - fPos.x;
+        const dz = this.ball.pos.z - fPos.z;
+        const dSq = dx * dx + dz * dz;
+
+        // Aerial catch check inside fielder reach (height 0.2m..2.1m)
+        if (canCatch && this.ball.pos.y >= 0.2 && this.ball.pos.y <= 2.1 && dSq < (1.15 * fielderSkill) ** 2) {
+          this.ballState = 'dead';
+          this.ball.vel.set(0, 0, 0);
+          sound.playCrowdGasp();
+          if (onBallEvent) {
+            onBallEvent({
+              type: 'wicket_caught',
+              fielder: fielders[i].name,
+              distance: Math.round(distFromCenter)
+            });
+          }
+          return;
+        }
+
+        // Ground intercept check (ball stopped inside field)
+        if (this.bounceCount >= 1 && speed < 12.5 * fielderSkill && this.ball.pos.y < 0.8 && dSq < (1.25 * fielderSkill) ** 2) {
+          this.ballState = 'dead';
+          this.ball.vel.set(0, 0, 0);
+          let runs = 1;
+          if (distFromCenter < 10) runs = 0;
+          else if (distFromCenter > 46) runs = 3;
+          else if (distFromCenter > 22) runs = 2;
+
+          if (onBallEvent) {
+            onBallEvent({
+              type: 'fielded',
+              runs,
+              fielder: fielders[i].name,
+              distance: Math.round(distFromCenter)
+            });
+          }
+          return;
+        }
+      }
+
+      if (speed < (0.45 * fielderSkill) && this.ball.pos.y <= this.ball.radius + 0.02) {
         this.ballState = 'dead';
         let runs = 1;
-        if (distFromCenter > 50) runs = 3;
+        if (distFromCenter < 10) runs = 0;
+        else if (distFromCenter > 50) runs = 3;
         else if (distFromCenter > 24) runs = 2;
 
         if (onBallEvent) {
@@ -551,20 +675,5 @@ export class PhysicsEngine {
         return;
       }
     }
-
-    this.ball.mesh.rotation.x += this.ball.rotSpeed * dt;
-    this.ball.mesh.rotation.y += this.ball.rotSpeed * 0.3 * dt;
-
-    this.trailPoints.push(this.ball.pos.clone());
-    if (this.trailPoints.length > 45) this.trailPoints.shift();
-
-    const trailPos = this.ballTrail.geometry.attributes.position.array;
-    for (let i = 0; i < 45; i++) {
-      const pt = this.trailPoints[i] || (this.trailPoints.length > 0 ? this.trailPoints[0] : this.ball.pos);
-      trailPos[i * 3] = pt.x;
-      trailPos[i * 3 + 1] = pt.y;
-      trailPos[i * 3 + 2] = pt.z;
-    }
-    this.ballTrail.geometry.attributes.position.needsUpdate = true;
   }
 }

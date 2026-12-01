@@ -42,6 +42,7 @@ export class Stadium {
     ctx.fillRect(0, 0, 16, 256);
 
     const skyTex = new THREE.CanvasTexture(canvas);
+    skyTex.colorSpace = THREE.SRGBColorSpace;
     const skyMat = new THREE.MeshBasicMaterial({
       map: skyTex,
       side: THREE.BackSide,
@@ -50,10 +51,10 @@ export class Stadium {
     const skyMesh = new THREE.Mesh(skyGeo, skyMat);
     this.scene.add(skyMesh);
 
-    const ambient = new THREE.AmbientLight(0x405570, 0.9);
+    const ambient = new THREE.AmbientLight(0x405570, 0.75);
     this.scene.add(ambient);
 
-    const hemiLight = new THREE.HemisphereLight(0x7c9bb8, 0x1f3418, 0.7);
+    const hemiLight = new THREE.HemisphereLight(0x7c9bb8, 0x1f3418, 0.65);
     this.scene.add(hemiLight);
   }
 
@@ -85,6 +86,7 @@ export class Stadium {
     }
 
     const grassTex = new THREE.CanvasTexture(canvas);
+    grassTex.colorSpace = THREE.SRGBColorSpace;
     grassTex.wrapS = THREE.RepeatWrapping;
     grassTex.wrapT = THREE.RepeatWrapping;
 
@@ -133,6 +135,7 @@ export class Stadium {
     ctx.fill();
 
     const pitchTex = new THREE.CanvasTexture(canvas);
+    pitchTex.colorSpace = THREE.SRGBColorSpace;
     const pitchMat = new THREE.MeshStandardMaterial({
       map: pitchTex,
       roughness: 0.9,
@@ -189,30 +192,37 @@ export class Stadium {
     const foamGeo = new THREE.BoxGeometry(0.3, 0.25, 1.2);
     const foamMat = new THREE.MeshStandardMaterial({ color: 0x0044aa, roughness: 0.4 });
     const count = 48;
+    const foamInstanced = new THREE.InstancedMesh(foamGeo, foamMat, count);
+    const dummy = new THREE.Object3D();
     for (let i = 0; i < count; i++) {
       const angle = (i / count) * Math.PI * 2;
       const x = Math.sin(angle) * (ropeRadius + 0.35);
       const z = Math.cos(angle) * (ropeRadius + 0.35);
-      const wedge = new THREE.Mesh(foamGeo, foamMat);
-      wedge.position.set(x, 0.12, z);
-      wedge.rotation.y = angle + Math.PI / 2;
-      this.scene.add(wedge);
+      dummy.position.set(x, 0.12, z);
+      dummy.rotation.set(0, angle + Math.PI / 2, 0);
+      dummy.updateMatrix();
+      foamInstanced.setMatrixAt(i, dummy.matrix);
     }
+    foamInstanced.instanceMatrix.needsUpdate = true;
+    this.scene.add(foamInstanced);
 
     const innerRadius = 27.4;
     const dotCount = 36;
     const dotGeo = new THREE.CircleGeometry(0.18, 12);
     const dotMat = new THREE.MeshBasicMaterial({ color: 0xffffff, opacity: 0.8, transparent: true });
+    const dotsInstanced = new THREE.InstancedMesh(dotGeo, dotMat, dotCount);
 
     for (let i = 0; i < dotCount; i++) {
       const angle = (i / dotCount) * Math.PI * 2;
       const x = Math.sin(angle) * innerRadius;
       const z = Math.cos(angle) * innerRadius;
-      const dot = new THREE.Mesh(dotGeo, dotMat);
-      dot.rotation.x = -Math.PI / 2;
-      dot.position.set(x, 0.015, z);
-      this.scene.add(dot);
+      dummy.position.set(x, 0.015, z);
+      dummy.rotation.set(-Math.PI / 2, 0, 0);
+      dummy.updateMatrix();
+      dotsInstanced.setMatrixAt(i, dummy.matrix);
     }
+    dotsInstanced.instanceMatrix.needsUpdate = true;
+    this.scene.add(dotsInstanced);
   }
 
   // High-Visibility 3D Zing Stumps & Bails with Glowing LEDs
@@ -235,20 +245,30 @@ export class Stadium {
       roughness: 0.15
     });
 
+    const baseGeo = new THREE.BoxGeometry(0.36, 0.02, 0.10);
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6 });
+    const shadowGeo = new THREE.PlaneGeometry(0.42, 0.16);
+    const shadowMat = new THREE.MeshBasicMaterial({ color: 0x05101a, transparent: true, opacity: 0.55 });
+    const socketGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.024, 16);
+    const socketMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.2 });
+    const cylGeo = new THREE.CylinderGeometry(0.024, 0.024, 0.72, 16);
+    const bandGeo = new THREE.CylinderGeometry(0.0245, 0.0245, 0.18, 16);
+    const ledGeo = new THREE.BoxGeometry(0.010, 0.66, 0.009);
+    const bailMat = new THREE.MeshStandardMaterial({ color: 0xfcd34d, roughness: 0.28 });
+    const bailGeo = new THREE.CylinderGeometry(0.011, 0.011, 0.115, 12);
+    const bailLedGeo = new THREE.SphereGeometry(0.014, 8, 8);
+
     const createWicketSet = (zPos, isBatterWicket = true) => {
       const group = new THREE.Group();
       group.position.set(0, 0, zPos);
 
       // Pitch stump plate base marker (dark rubber base with metallic ring sockets)
-      const baseGeo = new THREE.BoxGeometry(0.36, 0.02, 0.10);
-      const baseMesh = new THREE.Mesh(baseGeo, new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6 }));
+      const baseMesh = new THREE.Mesh(baseGeo, baseMat);
       baseMesh.position.y = 0.01;
       baseMesh.receiveShadow = true;
       group.add(baseMesh);
 
       // Shadow decal on turf under stumps
-      const shadowGeo = new THREE.PlaneGeometry(0.42, 0.16);
-      const shadowMat = new THREE.MeshBasicMaterial({ color: 0x05101a, transparent: true, opacity: 0.55 });
       const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
       shadowMesh.rotation.x = -Math.PI / 2;
       shadowMesh.position.y = 0.006;
@@ -262,26 +282,22 @@ export class Stadium {
         stumpGroup.position.set(xOff, 0, 0);
 
         // Chrome base socket ring
-        const socketGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.024, 16);
-        const socketMesh = new THREE.Mesh(socketGeo, new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.2 }));
+        const socketMesh = new THREE.Mesh(socketGeo, socketMat);
         socketMesh.position.y = 0.012;
         stumpGroup.add(socketMesh);
 
         // Substantial wooden cylinder: radius 0.024m, height 0.72m
-        const cylGeo = new THREE.CylinderGeometry(0.024, 0.024, 0.72, 16);
         const postMesh = new THREE.Mesh(cylGeo, stumpMat);
         postMesh.position.y = 0.72 / 2;
         postMesh.castShadow = true;
         stumpGroup.add(postMesh);
 
         // Sponsor brand band in middle of stump
-        const bandGeo = new THREE.CylinderGeometry(0.0245, 0.0245, 0.18, 16);
         const bandMesh = new THREE.Mesh(bandGeo, bandMat);
         bandMesh.position.y = 0.45;
         stumpGroup.add(bandMesh);
 
         // Zing LED Strip down the center: front AND back for 360° visibility
-        const ledGeo = new THREE.BoxGeometry(0.010, 0.66, 0.009);
         const ledMeshFront = new THREE.Mesh(ledGeo, this.zingLedMat);
         ledMeshFront.position.set(0, 0.72 / 2, 0.020);
         stumpGroup.add(ledMeshFront);
@@ -302,20 +318,17 @@ export class Stadium {
 
       // Bails on top
       const bails = [];
-      const bailMat = new THREE.MeshStandardMaterial({ color: 0xfcd34d, roughness: 0.28 });
       const bailOffsets = [-0.057, 0.057];
 
       bailOffsets.forEach((xOff) => {
         const bailGroup = new THREE.Group();
         bailGroup.position.set(xOff, 0.73, 0);
 
-        const bailGeo = new THREE.CylinderGeometry(0.011, 0.011, 0.115, 12);
         const bailMesh = new THREE.Mesh(bailGeo, bailMat);
         bailMesh.rotation.z = Math.PI / 2;
         bailMesh.castShadow = true;
         bailGroup.add(bailMesh);
 
-        const bailLedGeo = new THREE.SphereGeometry(0.014, 8, 8);
         const bailLed = new THREE.Mesh(bailLedGeo, this.zingLedMat);
         bailLed.position.set(0, 0, 0);
         bailGroup.add(bailLed);
@@ -553,6 +566,7 @@ export class Stadium {
     });
 
     this.ledTex = new THREE.CanvasTexture(ledCanvas);
+    this.ledTex.colorSpace = THREE.SRGBColorSpace;
     this.ledTex.wrapS = THREE.RepeatWrapping;
     this.ledTex.repeat.set(8, 1);
 
@@ -594,21 +608,22 @@ export class Stadium {
       head.lookAt(0, 2, 0);
       this.scene.add(head);
 
-      const spot = new THREE.DirectionalLight(0xfff6e5, 1.25);
+      const spot = new THREE.DirectionalLight(0xfff6e5, idx === 0 ? 1.85 : 0.95);
       spot.position.set(x, towerHeight, z);
-      spot.target.position.set(0, 0, 0);
+      spot.target.position.set(0, 0, 2.0);
       
-      if (idx === 0 || idx === 2) {
+      // Single primary shadow-casting directional floodlight fitted tightly to pitch + crease
+      if (idx === 0) {
         spot.castShadow = true;
-        spot.shadow.mapSize.width = 2048;
-        spot.shadow.mapSize.height = 2048;
-        spot.shadow.camera.near = 10;
-        spot.shadow.camera.far = 160;
-        spot.shadow.camera.left = -25;
-        spot.shadow.camera.right = 25;
-        spot.shadow.camera.top = 25;
-        spot.shadow.camera.bottom = -25;
+        spot.shadow.mapSize.set(2048, 2048);
+        spot.shadow.camera.near = 40;
+        spot.shadow.camera.far = 145;
+        spot.shadow.camera.left = -16;
+        spot.shadow.camera.right = 16;
+        spot.shadow.camera.top = 18;
+        spot.shadow.camera.bottom = -18;
         spot.shadow.bias = -0.0005;
+        spot.shadow.normalBias = 0.02;
       }
 
       this.scene.add(spot);

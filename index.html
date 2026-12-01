@@ -196,7 +196,7 @@
         Reverse Sweep <span>[R]</span>
       </button>
       <button class="shot-btn" data-shot="defend">
-        Defend <span>[D]</span>
+        Defend <span>[S]</span>
       </button>
     </div>
 
@@ -221,7 +221,7 @@
           </div>
         </div>
 
-        <div class="player-card">
+        <div class="player-card bowler-card">
           <div class="player-name">
             <span id="bowler-name">Jasprit B.</span>
           </div>
@@ -294,6 +294,19 @@
             <button class="skin-btn" id="lefty-btn" style="flex: 1;">Left Handed</button>
           </div>
         </div>
+
+        <div class="custom-row">
+          <div class="custom-label">Audio Volume &amp; Accessibility</div>
+          <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+            <label for="volume-slider" style="font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 8px; flex: 1; min-width: 170px;">
+              <span>🔊 Volume</span>
+              <input type="range" id="volume-slider" min="0" max="100" value="85" style="flex: 1; accent-color: var(--lime);" />
+            </label>
+            <button class="skin-btn" id="reduce-motion-btn" style="min-width: 150px;" aria-pressed="false">
+              Reduce Shake: OFF
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -321,6 +334,15 @@
         <div class="modal-header">
           <div class="modal-title">⚙️ Game Menu</div>
           <button class="close-modal-btn" data-close="mobile-menu-modal">&times;</button>
+        </div>
+
+        <div class="custom-row" style="margin-bottom: 10px;">
+          <div class="custom-label">Match Format</div>
+          <div style="display: flex; gap: 6px;">
+            <button class="skin-btn mobile-mode-btn active" data-mode="super_over" style="flex: 1;">Super Over</button>
+            <button class="skin-btn mobile-mode-btn" data-mode="t20_chase" style="flex: 1;">T20 Chase</button>
+            <button class="skin-btn mobile-mode-btn" data-mode="net_practice" style="flex: 1;">Practice</button>
+          </div>
         </div>
 
         <div class="mobile-menu-grid">
